@@ -1,0 +1,60 @@
+{
+  "schema": "streamcheck/1",
+  "name": "天气与计算器",
+  "format": "mistral",
+  "parser": "native",
+  "strategy": "full",
+  "input": "Let me help.[TOOL_CALLS] [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"NYC\"}}, {\"name\": \"calc\", \"arguments\": {\"x\": 3, \"y\": 5}}]",
+  "cuts": [],
+  "recording": {
+    "engine": "SGLang · MistralDetector",
+    "version": "937059aa24",
+    "batch": [
+      {
+        "name": "get_weather",
+        "arguments": "{\"city\": \"NYC\"}"
+      },
+      {
+        "name": "calc",
+        "arguments": "{\"x\": 3, \"y\": 5}"
+      }
+    ],
+    "deltas": [
+      {
+        "chunk": 1,
+        "index": 0,
+        "name": "get_weather",
+        "arguments": ""
+      },
+      {
+        "chunk": 1,
+        "index": 0,
+        "name": "",
+        "arguments": "{\"city\": \"NYC\"}"
+      }
+    ],
+    "fingerprint": "3255527c1bd7081e5989a99171f1a2007f0b4361bfeefccce8b0abe72da556a9"
+  },
+  "notes": "按 SGLang #57813 所列的两种函数构造输入，在固定提交隔离实测，整段传给流式接口。",
+  "source": {
+    "category": "recorded",
+    "url": "https://github.com/sgl-project/sglang/issues/57813"
+  },
+  "reproduction": {
+    "streamcheck": "0.1.0",
+    "engine": "SGLang · MistralDetector",
+    "version": "937059aa24",
+    "strategy": "full",
+    "signature": [
+      [
+        "MISSING_CALL",
+        0,
+        1,
+        null
+      ]
+    ],
+    "ignore_ids": false,
+    "require_baseline": false,
+    "sha256": "3475ec84abae4815c3401611023d1a737e9352419d2bbe2de9faed8dbfda2474"
+  }
+}

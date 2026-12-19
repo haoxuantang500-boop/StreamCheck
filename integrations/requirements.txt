@@ -1,0 +1,6 @@
+# Optional. Only for the pinned CPU isolation lab (Python 3.12).
+jsonschema==4.26.0
+orjson==3.13.0
+partial-json-parser==0.2.1.1.post7
+pydantic==2.14.4
+regex==2026.12.19

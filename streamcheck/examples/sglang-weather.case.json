@@ -1,0 +1,85 @@
+{
+  "schema": "streamcheck/1",
+  "name": "并行天气查询",
+  "format": "mistral",
+  "parser": "native",
+  "strategy": "full",
+  "input": "[TOOL_CALLS] [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"北京\"}}, {\"name\": \"get_weather\", \"arguments\": {\"city\": \"上海\"}}]",
+  "cuts": [
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    69,
+    74,
+    79,
+    84,
+    89,
+    94,
+    99,
+    104,
+    109,
+    114,
+    119,
+    128
+  ],
+  "recording": {
+    "engine": "SGLang · MistralDetector",
+    "version": "937059aa24",
+    "batch": [
+      {
+        "name": "get_weather",
+        "arguments": "{\"city\": \"北京\"}"
+      },
+      {
+        "name": "get_weather",
+        "arguments": "{\"city\": \"上海\"}"
+      }
+    ],
+    "deltas": [
+      {
+        "chunk": 8,
+        "index": 0,
+        "name": "get_weather",
+        "arguments": ""
+      },
+      {
+        "chunk": 14,
+        "index": 0,
+        "name": "",
+        "arguments": "{\"city\": \"北京\"}"
+      }
+    ],
+    "fingerprint": "76079de2663f2c7f3a206377cf691a2640bd5902d334f13dd6b62cb77a3c722d"
+  },
+  "notes": "SGLang MistralDetector 解析器隔离实测。每块 5 个字符，完整解析返回北京和上海，流式路径仅返回北京。",
+  "source": {
+    "category": "recorded",
+    "url": "https://github.com/sgl-project/sglang/issues/57813"
+  },
+  "reproduction": {
+    "streamcheck": "0.1.0",
+    "engine": "SGLang · MistralDetector",
+    "version": "937059aa24",
+    "strategy": "chars:5",
+    "signature": [
+      [
+        "MISSING_CALL",
+        0,
+        1,
+        null
+      ]
+    ],
+    "ignore_ids": false,
+    "require_baseline": false,
+    "sha256": "ae27d3bc466296e714ac8e6764b6dfa27396be0f11109ccb938aabb38644aa91"
+  }
+}

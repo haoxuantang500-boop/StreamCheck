@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230c897c'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' stroke-linejoin='round' d='M4 19h7l4-10 6 18 4-10h7'/%3E%3C/svg%3E">
+  <title>StreamCheck · 流式工具调用调试器</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <button id="menu" class="icon-btn mobile" aria-label="打开案例库" data-icon="menu"></button>
+    <svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#06796f"/><path d="M6 19h5l4-10 6 18 4-10h5" stroke="#fff" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" fill="none"/><circle cx="29" cy="10" r="2.2" fill="#86efd6"/></svg>
+    <strong>StreamCheck</strong><span id="version" class="mono"></span>
+  </div>
+  <div class="top-actions">
+    <span class="local"><i></i><span id="mode">离线运行</span></span>
+    <button class="link-btn" id="help" data-icon="book">使用指南</button>
+    <button class="btn primary" id="import" data-icon="upload">导入数据</button>
+  </div>
+</header>
+<div class="shell">
+  <div class="shade" id="shade"></div>
+  <aside id="sidebar" aria-label="案例库">
+    <div class="side-heading"><h2>案例库 <span id="total"></span></h2><button id="closeSide" class="icon-btn mobile" data-icon="x" aria-label="收起案例库"></button></div>
+    <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="搜索案例" autocomplete="off" aria-label="搜索案例"><kbd>⌘ K</kbd></label>
+    <div class="filters" id="filters" aria-label="筛选案例"></div>
+    <nav id="cases"></nav>
+  </aside>
+  <main id="main">
+    <div id="loading" role="status">正在载入本地案例…</div>
+    <div class="workspace" id="workspace" hidden>
+      <div class="title-row">
+        <div class="title-box">
+          <div class="headline"><h1 id="name"></h1><span class="badge" id="badge"></span></div>
+          <div class="meta" id="meta"></div>
+        </div>
+        <div class="actions">
+          <button id="configure" class="btn" data-icon="sliders">回放设置</button>
+          <div class="export-box">
+            <button id="export" aria-haspopup="true" aria-expanded="false" class="btn" data-icon="download">导出<span data-icon="chevronDown"></span></button>
+            <div id="exportMenu" class="popover" hidden>
+              <button id="exportCase" data-icon="package">复现案例 <small>.case.json</small></button>
+              <button id="exportJson" data-icon="braces">诊断结果 <small>.json</small></button>
+              <button id="exportHtml" data-icon="monitor">离线报告 <small>.html</small></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section class="player" aria-label="分块回放">
+        <div class="player-top">
+          <div class="player-name"><span data-icon="activity"></span><h2>分块回放</h2><span class="player-spec" id="spec"></span></div>
+          <div class="legend">
+            <span><i></i>输入分块</span><span><i class="output"></i>调用输出</span><span><i class="bad"></i>异常</span>
+          </div>
+        </div>
+        <div class="chart" id="chart" tabindex="0" role="slider" aria-label="分块时间线" aria-valuemin="1">
+          <div class="grid-bg"></div><div class="bars" id="bars"></div>
+          <div id="markers"></div><div class="ticks" id="ticks"></div>
+          <div class="tooltip" id="tip" hidden></div>
+        </div>
+        <div class="player-bottom">
+          <div class="transport">
+            <button class="skip" id="back" title="上一块 (←)" aria-label="上一块" data-icon="back"></button>
+            <button class="play" id="play" title="播放 / 暂停 (空格)" aria-label="播放" data-icon="play"></button>
+            <button class="skip" id="next" title="下一块 (→)" aria-label="下一块" data-icon="next"></button>
+            <span class="counter mono"><strong id="current"></strong><span id="chunks"></span></span>
+            <label class="speed"><select id="speed" aria-label="回放倍速"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select><span data-icon="chevronDown"></span></label>
+          </div>
+          <button id="chunkInfo" class="chunk-info" title="查看当前分块的字节和原文"><span class="chunk-caption">当前分块</span><code id="fragment"></code><span class="mono" id="offset"></span><span data-icon="expand"></span></button>
+        </div>
+      </section>
+      <section class="panel" id="inspection">
+        <div class="tabs" id="tabs" role="tablist" aria-label="回放详情">
+          <button id="tab-compare" data-tab="compare" role="tab" data-icon="columns">调用对比</button>
+          <button id="tab-events" data-tab="events" role="tab" data-icon="list">事件日志<span class="number" id="eventNum"></span></button>
+          <button id="tab-source" data-tab="source" role="tab" data-icon="code">原始输入</button>
+          <div class="tab-action" id="tabAction"></div>
+        </div>
+        <div id="detail" role="tabpanel"></div>
+      </section>
+      <div id="diagnosis"></div>
+      <div class="bottom-line"><span id="origin"></span><button class="text-link" id="notes" data-icon="info">案例说明</button></div>
+    </div>
+  </main>
+</div>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div class="modal-head"><h2 id="dialogTitle"></h2><button class="icon-btn" data-icon="x" id="closeDialog" aria-label="关闭"></button></div>
+  <div id="dialogBody"></div><div id="dialogError" role="alert" hidden></div>
+  <div class="modal-foot" id="dialogFoot"></div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<noscript>StreamCheck 需要启用 JavaScript 来回放本地数据。</noscript>
+<!-- archive-script -->
+</body>
+</html>

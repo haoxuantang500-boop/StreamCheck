@@ -1,0 +1,12 @@
+{
+  "schema": "streamcheck/1",
+  "name": "结束快照不一致",
+  "format": "sse",
+  "parser": "native",
+  "strategy": "chars:27",
+  "input": "event: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"fc_A\",\"type\":\"function_call\",\"call_id\":\"call_A\",\"name\":\"get_weather\",\"arguments\":\"\"}}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"item_id\":\"fc_A\",\"delta\":\"{\\\"city\\\":\\\"巴\"}\n\nevent: response.function_call_arguments.done\ndata: {\"type\":\"response.function_call_arguments.done\",\"output_index\":0,\"item_id\":\"fc_A\",\"arguments\":\"{\\\"city\\\":\\\"巴黎\\\"}\"}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"fc_A\",\"type\":\"function_call\",\"call_id\":\"call_A\",\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"巴黎\\\"}\"}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"output\":[{\"id\":\"fc_A\",\"type\":\"function_call\",\"call_id\":\"call_A\",\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"巴黎\\\"}\"}]}}\n\n",
+  "notes": "参数增量截断，但完成事件包含合法 JSON。保留原始增量，与最终快照交叉检查。",
+  "source": {
+    "category": "fixture"
+  }
+}

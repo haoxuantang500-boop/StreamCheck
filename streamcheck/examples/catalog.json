@@ -1,0 +1,131 @@
+[
+  {
+    "id": "sglang-weather",
+    "name": "并行天气查询",
+    "category": "recorded",
+    "format": "mistral",
+    "codes": [
+      "MISSING_CALL"
+    ]
+  },
+  {
+    "id": "vllm-truncated",
+    "name": "工具参数截断",
+    "category": "recorded",
+    "format": "json",
+    "codes": [
+      "INVALID_ARGUMENTS"
+    ]
+  },
+  {
+    "id": "vllm-character",
+    "name": "单字符对照",
+    "category": "recorded",
+    "format": "json",
+    "codes": []
+  },
+  {
+    "id": "sglang-mixed",
+    "name": "天气与计算器",
+    "category": "recorded",
+    "format": "mistral",
+    "codes": [
+      "MISSING_CALL"
+    ]
+  },
+  {
+    "id": "kernel-145",
+    "name": "调用误合并 · 1.45",
+    "category": "recorded",
+    "format": "ndjson",
+    "codes": [
+      "POSSIBLE_MERGE",
+      "EXTRA_ARGUMENT",
+      "MISSING_CALL"
+    ]
+  },
+  {
+    "id": "kernel-146",
+    "name": "双调用保留 · 1.46",
+    "category": "recorded",
+    "format": "ndjson",
+    "codes": []
+  },
+  {
+    "id": "chat-parallel",
+    "name": "交错的并行增量",
+    "category": "fixture",
+    "format": "sse",
+    "codes": []
+  },
+  {
+    "id": "chat-missing",
+    "name": "服务端少发调用",
+    "category": "fixture",
+    "format": "sse",
+    "codes": [
+      "MISSING_CALL"
+    ]
+  },
+  {
+    "id": "chat-drift",
+    "name": "参数类型漂移",
+    "category": "fixture",
+    "format": "sse",
+    "codes": [
+      "ARGUMENT_TYPE",
+      "ARGUMENT_TYPE"
+    ]
+  },
+  {
+    "id": "claude-unicode",
+    "name": "多字节与转义",
+    "category": "fixture",
+    "format": "sse",
+    "codes": []
+  },
+  {
+    "id": "responses-final",
+    "name": "结束快照不一致",
+    "category": "fixture",
+    "format": "sse",
+    "codes": [
+      "INVALID_ARGUMENTS",
+      "SNAPSHOT_MISMATCH"
+    ]
+  },
+  {
+    "id": "ollama-merge",
+    "name": "并行调用误合并",
+    "category": "simulation",
+    "format": "ndjson",
+    "codes": [
+      "MERGED_CALL",
+      "EXTRA_ARGUMENT",
+      "MISSING_CALL"
+    ]
+  },
+  {
+    "id": "single-callback",
+    "name": "同块第二个调用丢失",
+    "category": "simulation",
+    "format": "mistral",
+    "codes": [
+      "MISSING_CALL"
+    ]
+  },
+  {
+    "id": "hermes-tags",
+    "name": "标签与嵌套参数",
+    "category": "fixture",
+    "format": "hermes",
+    "codes": []
+  },
+  {
+    "id": "ollama-indexless",
+    "name": "无索引独立调用",
+    "category": "fixture",
+    "format": "ndjson",
+    "codes": []
+  }
+]

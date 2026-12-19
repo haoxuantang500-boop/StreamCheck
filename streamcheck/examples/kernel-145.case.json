@@ -1,0 +1,95 @@
+{
+  "schema": "streamcheck/1",
+  "name": "调用误合并 · 1.45",
+  "format": "ndjson",
+  "parser": "native",
+  "strategy": "full",
+  "input": "{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":{\"city\":\"巴黎\"}}}]},\"done\":false}\n{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_time\",\"arguments\":{\"zone\":\"Asia/Tokyo\"}}}]},\"done\":false}\n{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true}\n",
+  "cuts": [
+    18,
+    36,
+    54,
+    72,
+    90,
+    108,
+    126,
+    144,
+    162,
+    180,
+    198,
+    216,
+    234,
+    252,
+    270,
+    288,
+    306,
+    324,
+    342,
+    360,
+    378
+  ],
+  "recording": {
+    "engine": "Semantic Kernel · Ollama",
+    "version": "1.45.0",
+    "batch": [
+      {
+        "name": "get_weather",
+        "arguments": {
+          "city": "巴黎"
+        }
+      },
+      {
+        "name": "get_time",
+        "arguments": {
+          "zone": "Asia/Tokyo"
+        }
+      }
+    ],
+    "deltas": [
+      {
+        "chunk": 22,
+        "index": 0,
+        "name": "get_weather",
+        "arguments": {
+          "city": "巴黎",
+          "zone": "Asia/Tokyo"
+        }
+      }
+    ],
+    "fingerprint": "bb5eeaa0b1d6aa5493fbf053a1fb1822af15c10d70238a199365b42575297c25"
+  },
+  "notes": "Semantic Kernel 1.45.0 已安装版本实测。仅替换 Ollama 客户端的网络返回值，使用库本身的解析和消息相加逻辑，将流式聚合结果与非流式解析对比。",
+  "source": {
+    "category": "recorded",
+    "url": "https://github.com/microsoft/semantic-kernel/issues/14614"
+  },
+  "reproduction": {
+    "streamcheck": "0.1.0",
+    "engine": "Semantic Kernel · Ollama",
+    "version": "1.45.0",
+    "strategy": "bytes:18",
+    "signature": [
+      [
+        "POSSIBLE_MERGE",
+        0,
+        0,
+        null
+      ],
+      [
+        "EXTRA_ARGUMENT",
+        0,
+        0,
+        "/zone"
+      ],
+      [
+        "MISSING_CALL",
+        0,
+        1,
+        null
+      ]
+    ],
+    "ignore_ids": false,
+    "require_baseline": false,
+    "sha256": "fe90b28e8d6e4d415c740d2cd7346bc304fa1cf2171a98902385aff53abee9cb"
+  }
+}

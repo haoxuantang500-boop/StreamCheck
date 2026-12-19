@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "streamcheck-tools"
+version = "0.1.0"
+description = "Offline differential debugging for streamed LLM tool calls"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["llm", "streaming", "tool-calling", "sse", "regression-testing"]
+
+[project.scripts]
+streamcheck = "streamcheck.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "hypothesis>=6.100", "pytest-cov>=5", "ruff>=0.11", "mypy>=1.15", "jsonschema>=4.21", "types-jsonschema"]
+
+[tool.setuptools]
+packages = ["streamcheck"]
+
+[tool.setuptools.package-data]
+streamcheck = ["static/*", "examples/*", "py.typed", "case.schema.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+python_version = "3.10"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true

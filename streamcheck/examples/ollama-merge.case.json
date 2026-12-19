@@ -1,0 +1,33 @@
+{
+  "schema": "streamcheck/1",
+  "name": "并行调用误合并",
+  "format": "ndjson",
+  "parser": "merge",
+  "strategy": "bytes:14",
+  "input": "{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":{\"city\":\"巴黎\"}}}]},\"done\":false}\n{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"function\":{\"name\":\"get_time\",\"arguments\":{\"zone\":\"Asia/Tokyo\"}}}]},\"done\":false}\n{\"done\":true}\n",
+  "expected": [
+    {
+      "choice": 0,
+      "index": 0,
+      "id": null,
+      "name": "get_weather",
+      "arguments": {
+        "city": "巴黎"
+      }
+    },
+    {
+      "choice": 0,
+      "index": 1,
+      "id": null,
+      "name": "get_time",
+      "arguments": {
+        "zone": "Asia/Tokyo"
+      }
+    }
+  ],
+  "notes": "受 Semantic Kernel #14614 启发的故障模拟。两条无索引的完整调用被错误合到第一条中。",
+  "source": {
+    "category": "simulation",
+    "url": "https://github.com/microsoft/semantic-kernel/issues/14614"
+  }
+}

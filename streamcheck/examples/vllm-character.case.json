@@ -1,0 +1,109 @@
+{
+  "schema": "streamcheck/1",
+  "name": "单字符对照",
+  "format": "json",
+  "parser": "native",
+  "strategy": "full",
+  "input": "[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\"}}]",
+  "cuts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56
+  ],
+  "recording": {
+    "engine": "vLLM · xLAMToolParser",
+    "version": "v0.34.0",
+    "batch": [
+      {
+        "name": "get_weather",
+        "arguments": "{\"city\": \"Paris\"}"
+      }
+    ],
+    "deltas": [
+      {
+        "chunk": 23,
+        "index": 0,
+        "name": "get_weather"
+      },
+      {
+        "chunk": 55,
+        "index": 0,
+        "arguments": "{"
+      },
+      {
+        "chunk": 56,
+        "index": 0,
+        "arguments": "\"city\": \"Paris\"}"
+      }
+    ],
+    "fingerprint": "5be2e4ba2d9e050165225c50cafb1b56681900cb4c40f7150cae319e91c746f5"
+  },
+  "notes": "与截断案例使用相同版本和输入。每次传入 1 个字符，参数完整。",
+  "source": {
+    "category": "recorded",
+    "url": "https://github.com/vllm-project/vllm/issues/73621"
+  },
+  "reproduction": {
+    "streamcheck": "0.1.0",
+    "engine": "vLLM · xLAMToolParser",
+    "version": "v0.34.0",
+    "strategy": "chars:1",
+    "signature": [],
+    "ignore_ids": false,
+    "require_baseline": false,
+    "sha256": "cbe771ad7119bcfbc70a03a9cd964bc0465c6b0bffd1a776a8351be15d133f88"
+  }
+}

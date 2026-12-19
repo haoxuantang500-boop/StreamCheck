@@ -1,0 +1,18 @@
+{
+  "schema": "streamcheck/1",
+  "name": "同块第二个调用丢失",
+  "format": "mistral",
+  "parser": "single",
+  "strategy": "chars:8",
+  "input": "[TOOL_CALLS] [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"北京\"}}, {\"name\": \"get_weather\", \"arguments\": {\"city\": \"上海\"}}]",
+  "cuts": [
+    5,
+    20,
+    42,
+    55
+  ],
+  "notes": "故障模拟，每块只消费第一个闭合的调用。调整分块，使两个对象在不同块闭合即可通过。",
+  "source": {
+    "category": "simulation"
+  }
+}

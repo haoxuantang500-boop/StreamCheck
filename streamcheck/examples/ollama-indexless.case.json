@@ -1,0 +1,32 @@
+{
+  "schema": "streamcheck/1",
+  "name": "无索引独立调用",
+  "format": "ndjson",
+  "parser": "native",
+  "strategy": "bytes:13",
+  "input": "{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":{\"city\":\"巴黎\"}}}]},\"done\":false}\n{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"tool_calls\":[{\"function\":{\"name\":\"get_time\",\"arguments\":{\"zone\":\"Asia/Tokyo\"}}}]},\"done\":false}\n{\"done\":true}\n",
+  "expected": [
+    {
+      "choice": 0,
+      "index": 0,
+      "id": null,
+      "name": "get_weather",
+      "arguments": {
+        "city": "巴黎"
+      }
+    },
+    {
+      "choice": 0,
+      "index": 1,
+      "id": null,
+      "name": "get_time",
+      "arguments": {
+        "zone": "Asia/Tokyo"
+      }
+    }
+  ],
+  "notes": "Ollama 每次返回一条完整调用。在没有 index 时按到达顺序分配独立位置。",
+  "source": {
+    "category": "fixture"
+  }
+}

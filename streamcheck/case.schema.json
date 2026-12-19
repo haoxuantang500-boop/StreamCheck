@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StreamCheck case v1",
+  "description": "Offline replay data. A case never specifies executable code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema"],
+  "oneOf": [{"required": ["input"]}, {"required": ["input_b64"]}],
+  "dependentRequired": {"recording": ["cuts"]},
+  "properties": {
+    "schema": {"const": "streamcheck/1"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "format": {"enum": ["auto", "json", "mistral", "hermes", "sse", "ndjson"]},
+    "input": {"type": "string", "minLength": 1},
+    "input_b64": {"type": "string", "contentEncoding": "base64", "minLength": 4},
+    "parser": {"enum": ["native", "single", "merge"]},
+    "strategy": {"type": "string", "pattern": "^(full|char|(chars|bytes):[1-9][0-9]*|random:[1-9][0-9]*:[0-9]+|cuts:[1-9][0-9]*(,[1-9][0-9]*)*)$"},
+    "cuts": {"type": "array", "items": {"type": "integer", "minimum": 1}, "uniqueItems": true,
+      "description": "Strictly increasing interior byte offsets, excluding EOF. Takes precedence over strategy."},
+    "expected": {"$ref": "#/$defs/baseline"},
+    "notes": {"type": "string"},
+    "source": {"type": "object"},
+    "recording": {
+      "type": "object",
+      "required": ["engine", "version", "batch", "deltas", "fingerprint"],
+      "properties": {
+        "engine": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "batch": {"$ref": "#/$defs/baseline"},
+        "fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "deltas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["chunk", "index"],
+            "properties": {
+              "chunk": {"type": "integer", "minimum": 1},
+              "index": {"$ref": "#/$defs/index"},
+              "choice": {"$ref": "#/$defs/index"},
+              "name": {"type": ["string", "null"]},
+              "id": {"type": ["string", "null"]},
+              "arguments": {"type": ["string", "object", "null"]}
+            }
+          }
+        }
+      }
+    },
+    "reproduction": {
+      "type": "object",
+      "properties": {
+        "streamcheck": {"type": "string"},
+        "engine": {"type": "string"},
+        "version": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "strategy": {"type": "string"},
+        "ignore_ids": {"type": "boolean"},
+        "require_baseline": {"type": "boolean"},
+        "signature": {"type": "array", "items": {"type": "array", "minItems": 4, "maxItems": 4}}
+      }
+    }
+  },
+  "$defs": {
+    "index": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "baseline": {
+      "oneOf": [
+        {"type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/call"}},
+        {"type": "object", "description": "Native non-streaming provider response or one normalized call."}
+      ]
+    },
+    "call": {
+      "type": "object",
+      "properties": {
+        "index": {"$ref": "#/$defs/index"},
+        "choice": {"$ref": "#/$defs/index"},
+        "id": {"type": ["string", "null"]},
+        "name": {"type": "string", "minLength": 1},
+        "arguments": {"type": ["object", "string"]},
+        "function": {"type": "object"}
+      },
+      "anyOf": [{"required": ["name"]}, {"required": ["function"]}]
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "schema": "streamcheck/1",
+  "name": "工具参数截断",
+  "format": "json",
+  "parser": "native",
+  "strategy": "full",
+  "input": "[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\"}}]",
+  "cuts": [
+    48
+  ],
+  "recording": {
+    "engine": "vLLM · xLAMToolParser",
+    "version": "v0.34.0",
+    "batch": [
+      {
+        "name": "get_weather",
+        "arguments": "{\"city\": \"Paris\"}"
+      }
+    ],
+    "deltas": [
+      {
+        "chunk": 1,
+        "index": 0,
+        "name": "get_weather"
+      },
+      {
+        "chunk": 2,
+        "index": 0,
+        "arguments": "{"
+      }
+    ],
+    "fingerprint": "d1194ba2d093ca680a33c477db63e0d83103514eef3ea237fbd4a472d8c4c229"
+  },
+  "notes": "使用相同输入重新回放 · vLLM · xLAMToolParser v0.34.0 · 2 块。",
+  "source": {
+    "category": "recorded",
+    "url": "https://github.com/vllm-project/vllm/issues/73621"
+  },
+  "reproduction": {
+    "streamcheck": "0.1.0",
+    "engine": "vLLM · xLAMToolParser",
+    "version": "v0.34.0",
+    "strategy": "cuts",
+    "signature": [
+      [
+        "INVALID_ARGUMENTS",
+        0,
+        0,
+        null
+      ]
+    ],
+    "ignore_ids": false,
+    "require_baseline": false,
+    "sha256": "cbe771ad7119bcfbc70a03a9cd964bc0465c6b0bffd1a776a8351be15d133f88"
+  }
+}

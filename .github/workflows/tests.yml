@@ -1,0 +1,60 @@
+name: StreamCheck
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the package and test dependencies
+        run: python -m pip install . pytest hypothesis pytest-cov jsonschema
+      - name: Unit, property, adapter and CLI tests
+        run: python -m pytest -q --cov=streamcheck --cov-fail-under=90 --junitxml=artifacts/tests.xml
+      - name: Check installed distribution and reproduce known diagnoses
+        working-directory: ${{ runner.temp }}
+        run: |
+          streamcheck corpus --quiet --junit "$GITHUB_WORKSPACE/artifacts/corpus.xml" --html "$GITHUB_WORKSPACE/artifacts/corpus.html"
+          streamcheck diff kernel-145 kernel-146 --json "$GITHUB_WORKSPACE/artifacts/kernel.json"
+          streamcheck check --example chat-parallel --example claude-unicode --example hermes-tags --example ollama-indexless --matrix --require-baseline --quiet --junit "$GITHUB_WORKSPACE/artifacts/matrix.xml"
+      - name: Save built-in test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: streamcheck-${{ matrix.python }}
+          path: artifacts/
+          retention-days: 14
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "ruff==0.17.8" "mypy==2.5.0" "playwright>=1.48" build
+      - run: ruff check streamcheck tests integrations
+      - run: ruff format --check streamcheck tests integrations
+      - run: mypy streamcheck
+      - run: python -m build
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m tests.ui_smoke

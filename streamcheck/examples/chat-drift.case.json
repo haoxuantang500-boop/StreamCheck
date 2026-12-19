@@ -1,0 +1,27 @@
+{
+  "schema": "streamcheck/1",
+  "name": "参数类型漂移",
+  "format": "sse",
+  "parser": "native",
+  "strategy": "random:19:42",
+  "input": "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_A\",\"type\":\"function\",\"function\":{\"name\":\"set_options\",\"arguments\":\"{\\\"options\\\":{\\\"retries\\\":\\\"3\\\",\\\"debug\\\":1}}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+  "expected": [
+    {
+      "choice": 0,
+      "index": 0,
+      "id": null,
+      "name": "set_options",
+      "arguments": {
+        "options": {
+          "retries": 3,
+          "debug": true
+        }
+      }
+    }
+  ],
+  "notes": "受 SGLang #35564 启发的合成样例。数字变成字符串，布尔值变成整数。",
+  "source": {
+    "category": "fixture",
+    "url": "https://github.com/sgl-project/sglang/issues/35564"
+  }
+}
