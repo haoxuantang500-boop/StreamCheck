@@ -1,6 +1,6 @@
 # StreamCheck 0.1.0 本地验收
 
-验收日期为 2026 年 12 月 20 日，环境为 macOS arm64。下列结果来自本机运行。GitHub Actions 工作流已通过 actionlint 1.7.12 检查，尚未在远端运行。
+验收日期为 2026 年 12 月 20 日，环境为 macOS arm64。下列结果来自本机运行。GitHub Actions 工作流已通过 actionlint 1.7.12 检查。各次提交在 Ubuntu 上的运行结果和报告见 [GitHub Actions 记录](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml)。
 
 ## 从源码复验
 
