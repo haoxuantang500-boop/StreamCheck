@@ -92,14 +92,14 @@ def test_source_location_matches_missing_object(case_id, city, span):
 
 
 def test_out_of_order_calls_do_not_trigger_gap():
-    from tests.test_wire import chat, sse, tool
+    from tests.events import chat, sse, tool
 
     result = analyze(sse(chat(tool(1)), chat(tool(0)), "[DONE]"))
     assert result.ok
 
 
 def test_malformed_tail_preserves_earlier_frames():
-    from tests.test_wire import chat, sse, tool
+    from tests.events import chat, sse, tool
 
     case = Case(sse(chat(tool())).data + b"\xe3\x81?")
     for strategy in ("bytes:1", "full", "chars:2"):

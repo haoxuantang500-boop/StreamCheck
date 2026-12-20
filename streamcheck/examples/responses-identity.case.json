@@ -1,0 +1,23 @@
+{
+  "schema": "streamcheck/1",
+  "name": "Changed call ID",
+  "format": "sse",
+  "parser": "native",
+  "strategy": "bytes:23",
+  "input": "data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_1\"}}\n\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"fc_0\",\"call_id\":\"call_A\",\"name\":\"get_stock\",\"arguments\":\"\"}}\n\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"item_id\":\"fc_0\",\"delta\":\"{\\\"sku\\\":\\\"KB-104\\\"}\"}\n\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"fc_0\",\"call_id\":\"call_A\",\"name\":\"get_stock\",\"arguments\":\"{\\\"sku\\\":\\\"KB-104\\\"}\"}}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"output\":[{\"type\":\"function_call\",\"id\":\"fc_0\",\"call_id\":\"call_B\",\"name\":\"get_stock\",\"arguments\":\"{\\\"sku\\\":\\\"KB-104\\\"}\"}]}}\n\n",
+  "expected": [
+    {
+      "choice": 0,
+      "index": 0,
+      "id": "call_A",
+      "name": "get_stock",
+      "arguments": {
+        "sku": "KB-104"
+      }
+    }
+  ],
+  "notes": "The tool name and arguments match the external baseline. The final snapshot silently changes call_A to call_B in the same response. Ignoring IDs across requests must still flag this change. This is a synthetic protocol fixture.",
+  "source": {
+    "category": "fixture"
+  }
+}

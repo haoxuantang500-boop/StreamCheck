@@ -14,6 +14,7 @@ from .chunks import DEFAULT_MATRIX
 from .engine import analyze, minimize
 from .model import MAX_FILE, Case, Obj, loads, normalize, obj, string
 from .reports import STATIC, dataset, entry, html_report, verify_corpus
+from .sweep import scan, summarize
 
 ASSETS = {
     "/": ("index.html", "text/html"),
@@ -47,6 +48,20 @@ def process(path: str, request: Obj) -> bytes:
         "ignore_ids": options.get("ignore_ids") is True,
         "require_baseline": options.get("require_baseline") is True,
     }
+    if path == "/api/sweep" or (path == "/api/html" and request.get("scan") is True):
+        if case.expected and len(_json(case.expected)) > 64 * 1024:
+            raise ValueError(
+                "The browser split scan accepts baselines up to 64 KiB. Use the CLI for larger baselines."
+            )
+        if path == "/api/sweep":
+            return _json(summarize(scan(case, **flags)))
+        # Each offline trial contains a standalone replay. Limit amplification
+        # of user-supplied baselines or notes before building a report in memory.
+        if len(_json(case.as_dict())) * len(case.data) > MAX_FILE:
+            raise ValueError(
+                "The offline scan would repeat too much case data. Export it from the CLI."
+            )
+        return html_report(list(scan(case, trace=True, **flags)), sweep=True).encode("utf-8")
     if path == "/api/matrix":
         if case.recording is not None:
             raise ValueError(
@@ -131,7 +146,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self._local():
             self._send(403, b"{}")
             return
-        if self.path not in ("/api/analyze", "/api/matrix", "/api/minimize", "/api/html"):
+        if self.path not in (
+            "/api/analyze",
+            "/api/matrix",
+            "/api/minimize",
+            "/api/html",
+            "/api/sweep",
+        ):
             self._send(404, b"{}")
             return
         if self.headers.get_content_type() != "application/json":

@@ -2,17 +2,17 @@
 
 [![StreamCheck tests](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml)
 
-**Replay streaming LLM tool calls offline. Find missing calls, truncated arguments and the chunk boundaries that trigger them.**
+**Replay streaming LLM tool calls offline. Trace an incorrect argument to its original bytes and find which chunk boundaries change the result.**
 
 A model emits two weather calls, one for London and one for Chicago. The client receives only London. StreamCheck lets you step through the bytes, compare each call with the non-streaming result and save a failing case as a regression test.
 
-[Download the offline demo](https://github.com/haoxuantang500-boop/StreamCheck/releases/download/v0.2.0/StreamCheck-report.html) · [Explore the experiments](docs/experiments.md) · [Connect a parser](integrations/README.md)
+[Download the offline demo](https://github.com/haoxuantang500-boop/StreamCheck/releases/latest/download/StreamCheck-report.html) · [Explore the experiments](docs/experiments.md) · [Connect a parser](integrations/README.md)
 
 ![StreamCheck highlighting the missing Chicago weather call at the end of a 25-chunk SGLang recording](docs/overview.png)
 
 ## Quick start
 
-Open the downloaded HTML file in a browser to explore the recorded cases. To import your own data or change how the input is split, run the local app with **Python 3.10+**. The core uses only the standard library. You can work offline without a GPU, model weights or API keys.
+Open the downloaded HTML file in a browser to explore the cases. The red badges mark failures the library deliberately reproduces. To import your own data or run new experiments, start the local app with **Python 3.10+**. The core uses only the standard library. You can work offline without a GPU, model weights or API keys.
 
 ```bash
 git clone https://github.com/haoxuantang500-boop/StreamCheck.git
@@ -22,12 +22,15 @@ python3 -m streamcheck ui --open
 
 On macOS, you can also double-click **Launch StreamCheck.command** in the extracted project. The server listens on a free loopback port. Press `Ctrl+C` to stop it. Export imported cases before refreshing the page.
 
-### Trace a missing call
+### Try the offline demo
 
 1. Open **Parallel weather calls**. Select **Show in source** to highlight the Chicago object. Its last byte arrives in chunk 24. The stream ends in chunk 25 without a matching call.
 2. Use the arrow keys to step through chunks or press Space to play and pause. **Events** shows which updates the parser emitted.
-3. Open **Truncated arguments** and select **Chunk experiment**. Compare widths 16 and 1 on the same 57-byte input. Then choose **Single splits** and select 48 to replay a two-chunk failure.
-4. Open **Merged calls · 1.45** and select **Compare runs** to inspect the same input under two Semantic Kernel releases.
+3. Open **Split argument value** and select **Trace value**. Both interleaved calls emitted `KB-140`. Only the first should have emitted `KB-104`. Step through the three highlighted fragments of `/items/0/sku` in chunks 7, 20 and 25. The red marker at chunk 26 shows when the event was dispatched.
+4. Open **Truncated arguments** and select **Chunk experiment**. Compare widths 16 and 1 on the same 57-byte input. Then choose **Single splits** and select 48 to replay a two-chunk failure.
+5. Open **Merged calls · 1.45** and select **Compare runs** to inspect the same input under two Semantic Kernel releases.
+
+![Tracing one SKU across three events while leaving the other call's identical value unmarked](docs/trace.png)
 
 ## Check a capture
 
@@ -83,7 +86,18 @@ Check commands return **0** for success, **1** for findings or changed diagnoses
 | `--sweep` | Full input and every possible single split, up to 1,024 bytes |
 | `--repro DIR --minimize` | Remove unnecessary splits while preserving the input and diagnostic signature |
 
-Repeat `-s` to try several strategies. A recording preserves its original boundaries. To use new boundaries, choose `--parser native` for the reference implementation or supply a [trusted adapter](integrations/README.md) to run upstream parser code again. Character counts and token counts can differ.
+Repeat `-s` to try several strategies. A recording preserves its original boundaries. With `--parser native`, the reference parser uses the recording's batch result as its baseline unless you supply another one. Use a [trusted adapter](integrations/README.md) to run the upstream code again. Character counts and token counts can differ.
+
+### Find the first split that changes a diagnosis
+
+In the local app, open **Dropped second call** and choose **Test chunking → Scan all byte splits**. In the offline demo, choose **Split scan**. Select byte 65, then 66. The simulated parser drops the second call at 65 and returns both at 66. [See why the result changes](docs/experiments.md#scan-every-single-split).
+
+```bash
+python3 -m streamcheck check --example single-callback --sweep \
+  --json artifacts/splits.json --html artifacts/splits.html
+```
+
+This simulation exits with code **1**. Of 120 possible splits, 54 pass and 66 fail. The one-chunk control also fails, so the report contains 121 runs. The HTML keeps each run available for offline replay. For your own input, replace `--example single-callback` with a file path.
 
 ## Recorded results
 
@@ -128,6 +142,6 @@ python -m playwright install chromium
 python -m tests.ui_smoke
 ```
 
-[GitHub Actions](.github/workflows/tests.yml) runs on pushes, pull requests and manual dispatches. It tests Python 3.10–3.14, builds the distribution, checks the browser app and uploads JUnit XML, JSON and the offline report.
+[GitHub Actions](.github/workflows/tests.yml) tests Python 3.10–3.14 on pushes, pull requests and manual dispatches. It builds the distribution, checks the browser app and uploads JUnit XML, JSON and the offline report. Open `corpus.json` for field locations or `splits.json` for the reference parser's UTF-8 split scan.
 
 [Formats and API](docs/format.md) · [Experiments](docs/experiments.md) · [Integrations](integrations/README.md) · [Architecture](docs/architecture.md) · [Validation](docs/validation.md)

@@ -29,6 +29,16 @@ python3 -m streamcheck replay artifacts/xlam/*.case.json
 python3 -m unittest discover -s artifacts/xlam
 ```
 
+### Scan all byte splits with the pinned parser
+
+```bash
+python3 -m streamcheck check --example vllm-truncated \
+  --adapter integrations/pinned.py --adapter-python .venv-lab/bin/python \
+  --sweep --json artifacts/xlam-splits.json --html artifacts/xlam-splits.html
+```
+
+The adapter starts a fresh parser for the whole input and for each of the 56 interior byte offsets. This example exits with code 1. The control and splits 1–22 yield `MISSING_ARGUMENTS`. Splits 23–56 yield `INVALID_ARGUMENTS`. Open the saved HTML, select **Split scan** and switch between 22 and 23 to see the extra opening brace. For a custom adapter, keep the engine name and version constant across the scan.
+
 ### Repeat the 114-run experiment
 
 Each trial loads the parser in a fresh process and records the output and boundary fingerprint. A successful `cmp` produces no output.

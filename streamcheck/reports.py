@@ -13,6 +13,7 @@ from . import __version__
 from .chunks import Plan
 from .engine import Result, analyze
 from .model import Case, Obj, loads
+from .sweep import groups, scan, summarize
 
 HERE = Path(__file__).parent
 STATIC = HERE / "static"
@@ -68,7 +69,7 @@ def junit(results: list[Result], verification_errors: dict[int, str] | None = No
             root,
             "testcase",
             classname=_xml(r.engine),
-            name=_xml(f"{r.case.name} [{r.plan.spec}] #{i}"),
+            name=_xml(f"{r.case.name} [{r.plan.label}] #{i}"),
         )
         if verification_errors is not None:
             if i - 1 in verification_errors:
@@ -171,9 +172,27 @@ def dataset(results: list[Result], *, builtin: bool = False) -> Obj:
     return data
 
 
-def html_report(results: list[Result]) -> str:
+def _scan_data(runs: list[Result]) -> Obj:
+    return {
+        "summary": summarize(runs),
+        "trials": [entry(run, f"split-{i}") for i, run in enumerate(runs)],
+    }
+
+
+def html_report(results: list[Result], *, sweep: bool = False, demo: bool = False) -> str:
     """Static reports run without a server, remote fonts, CDNs or network calls."""
-    data = dataset(results)
+    if sweep:
+        # One library item per input. Store the individual runs behind the scan.
+        batches = list(groups(results))
+        data = dataset([batch[0] for batch in batches])
+        for row, batch in zip(data["entries"], batches, strict=True):
+            row["scan"] = _scan_data(batch)
+    else:
+        data = dataset(results)
+        if demo:
+            for row, result in zip(data["entries"], results, strict=True):
+                if result.case.parser == "single":
+                    row["scan"] = _scan_data(list(scan(result.case, trace=True)))
     payload = json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     payload = payload.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     template = (STATIC / "index.html").read_text(encoding="utf-8")

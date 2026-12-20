@@ -88,4 +88,44 @@ Compare the Ollama connector in [1.45.0](https://github.com/microsoft/semantic-k
 
 [Argument type drift](../streamcheck/examples/chat-drift.case.json) uses synthetic deltas inspired by [SGLang issue #35564](https://github.com/sgl-project/sglang/issues/35564). It checks integer, string and Boolean differences. The eight parsers mentioned in that issue were outside this experiment. The two cases labeled `simulation` deliberately inject faults so you can change the chunk boundaries and watch their effects.
 
-Run `python3 -m streamcheck corpus --quiet` to verify all 16 primary cases. With the development dependencies installed, `python -m pytest tests/test_compare.py` also checks every recorded xLAM trial.
+Run `python3 -m streamcheck corpus --quiet` to verify all 18 primary cases. With the development dependencies installed, `python -m pytest tests/test_compare.py` also checks every recorded xLAM trial.
+
+### Trace an interleaved field
+
+The [Split argument value fixture](../streamcheck/examples/chat-split-value.case.json) has two `get_stock` calls. The first should request `KB-104` and the second `KB-140`. Both calls emit `KB-140`, split across a different set of deltas. A text search cannot identify the faulty call.
+
+```bash
+python3 -m streamcheck check --example chat-split-value --json artifacts/trace.json
+```
+
+This check exits with code 1. Inspect `/items/0/sku` on call #0. The reported ranges `[128, 133)`, `[364, 366)` and `[464, 467)` include the escaped quotes in the original SSE body. At 19 bytes per chunk they fall in chunks 7, 20 and 25. The event becomes available at chunk 26. Changing the chunk width changes the chunk numbers while preserving all three byte ranges.
+
+### Scan every single split
+
+The [Dropped second call simulation](../streamcheck/examples/single-callback.case.json) accepts only the first object that closes during each callback. It uses the same 121 London and Chicago bytes as the SGLang case. The behavior here comes from the simulated rule.
+
+```bash
+python3 -m streamcheck check --example single-callback --sweep \
+  --html artifacts/splits.html --json artifacts/splits.json
+```
+
+The first object closes after byte 66 and the second after byte 120. Select **Split scan** in the saved report to replay any offset.
+
+| Split after byte | Splits | Result | Why |
+| --- | ---: | --- | --- |
+| 1–65 | 65 | Missing call | Both objects close in the second chunk. |
+| 66–119 | 54 | Passed | One object closes in each chunk. |
+| 120 | 1 | Missing call | Both objects close in the first chunk. |
+
+The one-chunk control fails as well, giving 67 failures in 121 runs. The scan groups neighboring offsets by diagnostic signature. A split can change the type of failure without fixing it, as in the [xLAM experiment](#vllm-xlam-depends-on-where-the-text-is-split).
+
+![The byte split scan showing a passing interval between offsets 66 and 119](sweep.png)
+
+For a passing control, reparse the Chinese city names with the reference parser and the saved batch baseline.
+
+```bash
+python3 -m streamcheck check --example sglang-weather --parser native \
+  --require-baseline --sweep --quiet
+```
+
+All 128 interior splits and the one-chunk control pass, including cuts inside multibyte characters. This checks the reference parser. [Rerun the adapter](../integrations/README.md) to measure an upstream implementation on new partitions.

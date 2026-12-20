@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .chunks import Plan
+from .locations import Origin
 from .model import MAX_CALLS, Obj, compact, loads, nonnegative, obj, string
 
 MAX_FINDINGS = 120
@@ -20,6 +21,7 @@ class Slot:
     ident: str | None = None
     name: list[str] = field(default_factory=list)
     args: list[str] = field(default_factory=list)
+    sources: list[Origin] = field(default_factory=list)
     count: int = 0
 
 
@@ -114,6 +116,7 @@ class Inspector:
         arguments: str | None = None,
         id: str | None = None,
         complete: bool = False,
+        origin: Origin | None = None,
     ) -> None:
         key = nonnegative(choice, "choice"), nonnegative(index)
         if name is not None:
@@ -159,6 +162,8 @@ class Inspector:
             slot.name.append(name)
         if arguments:
             slot.args.append(arguments)
+            if self.trace and origin is not None:
+                slot.sources.append(origin)
         slot.end = end
         slot.count += 1
         self.event(
@@ -305,13 +310,19 @@ class Inspector:
                     missing_index=matches[0],
                 )
 
-    def compare(self, expected: list[Obj], *, ignore_ids: bool = False) -> None:
+    def compare(
+        self, expected: list[Obj], *, ignore_ids: bool = False, final_snapshot: bool = False
+    ) -> None:
         want = {(v["choice"], v["index"]): v for v in expected}
         got = {(v["choice"], v["index"]): v for v in self.calls}
+        # A completion event can already have established a missing call before EOF.
+        missing = {(f["choice"], f["index"]) for f in self.findings if f["code"] == "MISSING_CALL"}
         self._merges(want, got)
         for key, item in want.items():
             fields = {"choice": key[0], "index": key[1]}
             if key not in got:
+                if key in missing:
+                    continue
                 where = self.dropped.get(key, self.eof)
                 origin = self.origins.get(key)
                 self.fail(
@@ -329,7 +340,13 @@ class Inspector:
                 continue
             other = got[key]
             end = other["end"]
-            if not ignore_ids and item.get("id") and item["id"] != other.get("id"):
+            # Responses already checks IDs, names and membership at the final event.
+            if (
+                not final_snapshot
+                and not ignore_ids
+                and item.get("id")
+                and item["id"] != other.get("id")
+            ):
                 self.fail(
                     "ID_MISMATCH",
                     "comparison",
@@ -339,7 +356,7 @@ class Inspector:
                     actual=other["id"],
                     **fields,
                 )
-            if item["name"] != other["name"]:
+            if not final_snapshot and item["name"] != other["name"]:
                 self.fail(
                     "NAME_MISMATCH",
                     "comparison",
@@ -352,7 +369,7 @@ class Inspector:
             if other["arguments"] is not None:
                 self._diff(item["arguments"], other["arguments"], "", end, key)
         for key, item in got.items():
-            if key not in want:
+            if not final_snapshot and key not in want:
                 self.fail(
                     "EXTRA_CALL",
                     "comparison",

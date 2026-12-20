@@ -11,27 +11,7 @@ from streamcheck import Case, analyze
 from streamcheck.chunks import DEFAULT_MATRIX
 from streamcheck.model import compact
 from streamcheck.reports import example
-
-
-def sse(*events, newline="\n", expected=None):
-    raw = "".join(
-        "data: " + (event if isinstance(event, str) else compact(event)) + newline * 2
-        for event in events
-    )
-    return Case(raw.encode(), expected=expected)
-
-
-def chat(*calls, choice=0, reason=None, response_id="r"):
-    return {
-        "id": response_id,
-        "choices": [
-            {"index": choice, "delta": {"tool_calls": list(calls)}, "finish_reason": reason}
-        ],
-    }
-
-
-def tool(index=0, name="echo", args="{}", id=None):
-    return {"index": index, "id": id, "function": {"name": name, "arguments": args}}
+from tests.events import chat, sse, tool
 
 
 def error_codes(case, **kwargs):

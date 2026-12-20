@@ -31,9 +31,15 @@ jobs:
       - name: Check installed distribution and reproduce known diagnoses
         working-directory: ${{ runner.temp }}
         run: |
-          streamcheck corpus --quiet --junit "$GITHUB_WORKSPACE/artifacts/corpus.xml" --html "$GITHUB_WORKSPACE/artifacts/corpus.html"
+          streamcheck corpus --quiet --junit "$GITHUB_WORKSPACE/artifacts/corpus.xml" --html "$GITHUB_WORKSPACE/artifacts/corpus.html" --json "$GITHUB_WORKSPACE/artifacts/corpus.json"
           streamcheck diff kernel-145 kernel-146 --json "$GITHUB_WORKSPACE/artifacts/kernel.json"
           streamcheck check --example chat-parallel --example claude-unicode --example hermes-tags --example ollama-indexless --matrix --require-baseline --quiet --junit "$GITHUB_WORKSPACE/artifacts/matrix.xml"
+      - name: Check every byte split of the UTF-8 example with the reference parser
+        working-directory: ${{ runner.temp }}
+        run: |
+          streamcheck check --example sglang-weather --parser native --require-baseline \
+            --sweep --quiet --json "$GITHUB_WORKSPACE/artifacts/splits.json" \
+            --junit "$GITHUB_WORKSPACE/artifacts/splits.xml"
       - name: Save built-in test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

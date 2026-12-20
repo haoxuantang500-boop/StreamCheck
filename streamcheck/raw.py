@@ -3,7 +3,19 @@
 from __future__ import annotations
 
 from .inspect import Inspector
-from .model import DECODER, MAX_DEPTH, Case, Obj, calls_from, loads, normalize, split_call
+from .locations import Origin
+from .model import (
+    DECODER,
+    MAX_DEPTH,
+    Case,
+    Obj,
+    argument_key,
+    calls_from,
+    loads,
+    located_calls,
+    normalize,
+    split_call,
+)
 
 OPEN = {"hermes": "<tool_call>", "mistral": "[TOOL_CALLS]"}
 CLOSE = "</tool_call>"
@@ -62,7 +74,7 @@ class Scanner:
     def _emit(self, chunk: int) -> None:
         value = loads("".join(self.buffer))
         self.buffer.clear()
-        for raw in calls_from(value):
+        for path, raw in located_calls(value):
             call = split_call(raw, self.count)
             self.count += 1
             key = call["choice"], call["index"]
@@ -78,7 +90,12 @@ class Scanner:
                     index=key[1],
                 )
                 continue
-            self.out.delta(self.end, complete=True, **call)
+            if "function" in raw:
+                path = (*path, "function")
+            origin = Origin(
+                ((self.start, self.end),), (*path, argument_key(raw.get("function", raw)))
+            )
+            self.out.delta(self.end, complete=True, origin=origin, **call)
             self.last_emit = chunk
         if self.in_array:
             self.state = "separator"

@@ -11,8 +11,10 @@ from pathlib import Path
 from playwright.sync_api import Page, expect, sync_playwright
 
 from streamcheck import Case, analyze
+from streamcheck.model import compact
 from streamcheck.reports import example, html_report, verify_corpus
 from streamcheck.server import create_server
+from tests.events import chat, sse, tool
 
 
 def exercise(page: Page, url: str, tmp: Path) -> None:
@@ -175,6 +177,114 @@ def exercise(page: Page, url: str, tmp: Path) -> None:
     expect(el(".source-view")).to_contain_text("Chicago")
 
 
+def trace_field(page: Page) -> None:
+    el = page.locator
+    expect(el(".trace-value")).to_contain_text("3 fragments")
+    el(".trace-value").click()
+    expect(el(".trace-summary")).to_contain_text("/items/0/sku")
+    expect(el("mark")).to_have_count(3)
+    expect(el(".bar.traced")).to_have_count(3)
+    expect(el("#traceJump")).to_have_text("Chunk #7")
+    el("#traceNext").click()
+    expect(el('mark[aria-current="true"]')).to_have_text("14")
+    expect(el("#traceJump")).to_have_text("Chunk #20")
+    el("#traceNext").click()
+    expect(el("#traceNext")).to_be_disabled()
+    expect(el("#traceJump")).to_have_text("Chunk #25")
+    for width in (320, 390, 701, 980, 1440):
+        page.set_viewport_size({"width": width, "height": 850})
+        assert el("main, .trace-header, .trace-controls").evaluate_all(
+            "(els) => els.every(e => e.clientWidth + 1 >= e.scrollWidth)"
+        ), width
+    el("#traceBack").click()
+    el("#traceJump").click()
+    expect(el("#current")).to_have_text("20")
+    expect(el(".bar.traced")).to_have_count(0)
+    expect(el(".trace-controls")).to_have_count(0)
+
+
+def scan_and_trace(page: Page, url: str, tmp: Path) -> None:
+    page.goto(url)
+    el = page.locator
+    el('[data-entry="chat-split-value"]').click()
+    trace_field(page)
+    el('[data-entry="responses-identity"]').click()
+    expect(el("#diagnosis")).to_contain_text("ITEM_MISMATCH")
+    expect(el("#diagnosis")).to_contain_text('Expected "call_A", received "call_B".')
+    el('[data-entry="sglang-weather"]').click()
+    el("#matrix").click()
+    el("#scanSplits").click()
+    expect(el(".scan-info")).to_contain_text("reference parser")
+    el("#splitInput").fill("62")
+    expect(el("#splitTicks")).to_contain_text("Inside a UTF-8 character")
+    expect(el("#splitContext")).to_contain_text("e5")
+    el("#cancel").click()
+    el('[data-entry="single-callback"]').click()
+    el("#matrix").click()
+    el("#scanSplits").click()
+    expect(el("#scanBands button")).to_have_count(3)
+    expect(el("#scanDelta")).to_contain_text("54 splits changed")
+    expect(el("#splitInput")).to_have_value("66")
+    el("#splitInput").fill("121")
+    expect(el("#replaySplit")).to_be_disabled()
+    el("#splitInput").fill("65")
+    expect(el("#selectedVerdict")).to_contain_text("Missing call")
+    el("#splitRange").press("ArrowRight")
+    expect(el("#selectedVerdict")).to_contain_text("Passed")
+    for width in (320, 360, 701, 1440):
+        page.set_viewport_size({"width": width, "height": 850})
+        assert el("#dialogBody, #scanBands, .scan-bands button").evaluate_all(
+            "(els) => els.every(e => e.clientWidth + 1 >= e.scrollWidth)"
+        ), width
+    with page.expect_download() as dl:
+        el("#saveScan").click()
+    saved = tmp / "scan.html"
+    dl.value.save_as(saved)
+    el("#replaySplit").click()
+    expect(el("#badge")).to_contain_text("Passed")
+    expect(el("#current")).to_have_text("02")
+    page.goto(saved.as_uri())
+    expect(el(".case-item")).to_have_count(1)
+    el("#scanResults").click()
+    expect(el("#saveScan")).to_have_count(0)
+    el('[data-band="1"]').click()
+    el("#replaySplit").click()
+    expect(el("#badge")).to_contain_text("Passed")
+    el("#scanResults").click()
+    el("#wholeScan").click()
+    expect(el("#badge")).to_contain_text("Missing call")
+    expect(el("#current")).to_have_text("01")
+
+
+def long_trace(page: Page, tmp: Path) -> None:
+    value = compact({"q": "x" * 76})
+    case = sse(
+        *(chat(tool(name="echo" if i == 0 else None, args=ch)) for i, ch in enumerate(value)),
+        "[DONE]",
+        expected=[{"name": "echo", "arguments": {"q": 1}}],
+    )
+    saved = tmp / "long-trace.html"
+    saved.write_text(html_report([analyze(case)]), encoding="utf-8")
+    page.goto(saved.as_uri())
+    el = page.locator
+    expect(el(".trace-value")).to_contain_text("78 fragments")
+    el(".trace-value").click()
+    expect(el(".source-view mark")).to_have_count(64)
+    el("#traceIndex").fill("64")
+    el("#traceIndex").press("Enter")
+    expect(el("#traceIndex")).to_have_value("64")
+    el("#traceNext").click()
+    expect(el("#traceIndex")).to_have_value("65")
+    expect(el(".source-view mark")).to_have_count(14)
+    expect(el("mark[aria-current]")).to_have_text("x")
+    el("#traceBack").click()
+    expect(el("#traceIndex")).to_have_value("64")
+    el("#traceIndex").fill("78")
+    el("#traceIndex").press("Enter")
+    expect(el("#traceNext")).to_be_disabled()
+    expect(el("mark[aria-current]")).to_have_text(r"\"")
+
+
 def check_archive(page: Page, tmp: Path) -> None:
     files = tmp / "all.html"
     results, errors = verify_corpus()
@@ -183,7 +293,7 @@ def check_archive(page: Page, tmp: Path) -> None:
     item = Case(
         json.dumps([{"name": malicious, "arguments": {"x": malicious}}]).encode(), malicious
     )
-    files.write_text(html_report([*results, analyze(item)]), encoding="utf-8")
+    files.write_text(html_report([*results, analyze(item)], demo=True), encoding="utf-8")
     requests = []
     page.on("request", lambda req: requests.append(req.url) if req.url.startswith("http") else None)
     page.goto(files.as_uri())
@@ -193,6 +303,12 @@ def check_archive(page: Page, tmp: Path) -> None:
     expect(page.locator("#name")).to_have_text(malicious)
     assert page.locator("img").count() == 0
     page.locator("#search").fill("")
+    page.get_by_text("Split argument value", exact=True).first.click()
+    trace_field(page)
+    page.get_by_text("Dropped second call", exact=True).first.click()
+    page.locator("#scanResults").click()
+    page.locator("#replaySplit").click()
+    expect(page.locator("#badge")).to_contain_text("Passed")
     page.locator('[data-entry="run-0"]').click()
     for width in (1440, 1280, 1000, 820, 390, 360):
         page.set_viewport_size({"width": width, "height": 850})
@@ -220,7 +336,10 @@ def main() -> None:
                 page = browser.new_page(viewport={"width": 1440, "height": 900})
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
-                exercise(page, f"http://127.0.0.1:{server.server_port}/", Path(folder))
+                url = f"http://127.0.0.1:{server.server_port}/"
+                exercise(page, url, Path(folder))
+                scan_and_trace(page, url, Path(folder))
+                long_trace(page, Path(folder))
                 check_archive(page, Path(folder))
                 browser.close()
                 assert not errors, errors

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -101,53 +102,61 @@ def string(value: Any, what: str) -> str:
     return value
 
 
-def calls_from(value: Any) -> list[Obj]:
-    """Flatten common non-streaming API envelopes, preserving native indices."""
+def located_calls(value: Any, path: tuple[str, ...] = ()) -> Iterator[tuple[tuple[str, ...], Obj]]:
+    """Flatten non-streaming envelopes, preserving both source paths and native indices."""
     if isinstance(value, list):
-        return [obj(v, "call") for v in value]
+        for i, v in enumerate(value):
+            yield (*path, str(i)), obj(v, "call")
+        return
     root = obj(value, "tool calls")
     if "choices" in root:
-        result = []
         for i, item in enumerate(array(root["choices"], "choices")):
             choice = obj(item, "choice")
             message = obj(choice.get("message"), "choice.message")
             if "tool_calls" not in message and "function_call" not in message:
                 continue
-            for j, call in enumerate(calls_from(message)):
-                result.append(
-                    {**call, "choice": choice.get("index", i), "index": call.get("index", j)}
+            nested = located_calls(message, (*path, "choices", str(i), "message"))
+            for j, (location, call) in enumerate(nested):
+                yield (
+                    location,
+                    {**call, "choice": choice.get("index", i), "index": call.get("index", j)},
                 )
-        return result
-    if "message" in root and isinstance(root["message"], dict):
-        return calls_from(root["message"])
-    if "tool_calls" in root:
-        return calls_from(
-            [] if root["tool_calls"] is None else array(root["tool_calls"], "tool_calls")
-        )
-    if "function_call" in root:
-        return [obj(root["function_call"], "function_call")]
-    if "output" in root and isinstance(root["output"], list):
-        return [
-            {**v, "index": i, "id": v.get("call_id")}
-            for i, v in enumerate(root["output"])
-            if obj(v, "output item").get("type") == "function_call"
-        ]
-    if "content" in root and isinstance(root["content"], list):
-        return [
-            {**v, "index": i}
-            for i, v in enumerate(root["content"])
-            if obj(v, "content block").get("type") == "tool_use"
-        ]
-    if "name" in root or "function" in root:
-        return [root]
-    if root.get("role") == "assistant" and "content" in root:
-        return []
-    raise ValueError("expected a tool call, call array or non-streaming response")
+    elif "message" in root and isinstance(root["message"], dict):
+        yield from located_calls(root["message"], (*path, "message"))
+    elif "tool_calls" in root or "function_call" in root:
+        # Some serializers include an empty modern field on legacy messages.
+        tools = root.get("tool_calls")
+        if tools is not None and array(tools, "tool_calls"):
+            yield from located_calls(tools, (*path, "tool_calls"))
+        elif root.get("function_call") is not None:
+            yield (*path, "function_call"), obj(root["function_call"], "function_call")
+    elif "output" in root and isinstance(root["output"], list):
+        for i, entry in enumerate(root["output"]):
+            if obj(entry, "output item").get("type") == "function_call":
+                yield (*path, "output", str(i)), {**entry, "index": i, "id": entry.get("call_id")}
+    elif "content" in root and isinstance(root["content"], list):
+        for i, block in enumerate(root["content"]):
+            if obj(block, "content block").get("type") == "tool_use":
+                yield (*path, "content", str(i)), {**block, "index": i}
+    elif "name" in root or "function" in root:
+        yield path, root
+    elif root.get("role") != "assistant" or "content" not in root:
+        raise ValueError("expected a tool call, call array or non-streaming response")
+
+
+def calls_from(value: Any) -> list[Obj]:
+    return [call for _, call in located_calls(value)]
+
+
+def argument_key(fn: Obj) -> str:
+    if "arguments" in fn:
+        return "arguments"
+    return "input" if "input" in fn else "parameters"
 
 
 def split_call(call: Obj, default_index: int) -> Obj:
     fn = obj(call.get("function", call), "function")
-    params = fn.get("arguments", fn.get("input", fn.get("parameters")))
+    params = fn.get(argument_key(fn))
     if params is None:
         raise ValueError("missing arguments")
     name = string(fn.get("name"), "name")
@@ -194,7 +203,7 @@ def detect(data: bytes) -> str:
     if data.startswith(b"[TOOL_CALLS]"):
         return "mistral"
     if data.startswith((b"[", b"{")):
-        first = data.split(b"\n", 1)[0].strip()
+        first = data.split(b"\n", 1)[0].split(b"\r", 1)[0].strip()
         if first.startswith(b"{"):
             try:
                 first_obj = json.loads(first)

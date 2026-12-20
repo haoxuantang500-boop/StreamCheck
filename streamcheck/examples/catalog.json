@@ -61,6 +61,24 @@
     ]
   },
   {
+    "id": "chat-split-value",
+    "name": "Split argument value",
+    "category": "fixture",
+    "format": "sse",
+    "codes": [
+      "ARGUMENT_VALUE"
+    ]
+  },
+  {
+    "id": "responses-identity",
+    "name": "Changed call ID",
+    "category": "fixture",
+    "format": "sse",
+    "codes": [
+      "ITEM_MISMATCH"
+    ]
+  },
+  {
     "id": "chat-parallel",
     "name": "Interleaved calls",
     "category": "fixture",

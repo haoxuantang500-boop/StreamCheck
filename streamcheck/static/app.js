@@ -112,9 +112,21 @@
     MISSING_INDEX: "Missing index",
     MISSING_NAME: "Missing name",
     ID_CONFLICT: "ID conflict",
+    ITEM_MISMATCH: "Item changed",
+    RESPONSE_ID_CHANGED: "Response ID changed",
+    MISSING_FROM_SNAPSHOT: "Omitted at completion",
+    NO_TOOL_DELTAS: "No tool output",
+    AFTER_DONE: "Data after end",
     INCOMPLETE_FRAME: "Incomplete frame",
   };
+  const traceLabels = {
+    value: "Argument value",
+    parent_close: "Parent closing delimiter",
+    syntax: "JSON error position",
+    end: "Last argument character",
+  };
   const data = {
+    argumentTrace: null,
     entries: [],
     filter: "all",
     collapsed: new Set(),
@@ -347,6 +359,7 @@
     if (!entry) return;
     stop();
     data.selected = entry;
+    data.argumentTrace = null;
     data.focusRange = null;
     data.current = r().chunks;
     data.tab = options.tab || "compare";
@@ -486,12 +499,20 @@
   }
   function refreshChart() {
     const n = data.current;
+    $("traceLegend").hidden = !data.argumentTrace;
     $("chart").setAttribute("aria-valuenow", n);
     $("chart").setAttribute("aria-valuetext", "Chunk " + n + " of " + r().chunks);
+    const spans = data.argumentTrace?.finding.argument_source.ranges || [];
+    const active = spans[data.argumentTrace?.index];
+    let first = 0;
     Array.from($("bars").children).forEach((el, i) => {
       const g = data.groups[i];
       el.classList.toggle("active", g.a <= n && n <= g.b);
       el.classList.toggle("future", g.a > n);
+      // Both the chart groups and the source spans are in capture order.
+      while (first < spans.length && spans[first].last_chunk < g.a) first++;
+      el.classList.toggle("traced", first < spans.length && spans[first].first_chunk <= g.b);
+      el.classList.toggle("trace-active", !!active && g.a <= active.last_chunk && g.b >= active.first_chunk);
     });
     document
       .querySelectorAll(".tick")
@@ -671,24 +692,109 @@
       "</div>"
     );
   }
+  const tracePageSize = 64;
+  function traceHeader({ finding, index }) {
+    const { kind, ranges, total_ranges: total } = finding.argument_source;
+    const part = ranges[index];
+    const chunk =
+      part.first_chunk === part.last_chunk
+        ? "Chunk #" + part.first_chunk
+        : "Chunks #" + part.first_chunk + "–" + part.last_chunk;
+    const position =
+      total > tracePageSize
+        ? '<input id="traceIndex" aria-label="Fragment number" type="number" min="1" max="' +
+          total +
+          '" value="' +
+          (index + 1) +
+          '">'
+        : index + 1;
+    const path = finding.path ? "<code>" + esc(finding.path) + "</code>" : "";
+    return (
+      '<div class="trace-header"><div class="trace-summary">' +
+      "<span>" +
+      ico("target") +
+      " " +
+      traceLabels[kind] +
+      " · Call " +
+      label(finding) +
+      "</span>" +
+      path +
+      '</div><div class="trace-controls">' +
+      '<button id="traceJump" title="View this chunk on the timeline">' +
+      chunk +
+      ico("arrow") +
+      "</button>" +
+      "<code>[" +
+      part.start +
+      ", " +
+      part.end +
+      ") B</code>" +
+      (total > 1
+        ? '<div class="trace-nav">' +
+          '<button id="traceBack" aria-label="Previous fragment"' +
+          (!index ? " disabled" : "") +
+          ">" +
+          ico("chevronLeft") +
+          "</button>" +
+          '<span aria-live="polite">Fragment ' +
+          position +
+          " of " +
+          total +
+          "</span>" +
+          '<button id="traceNext" aria-label="Next fragment"' +
+          (index + 1 >= ranges.length ? " disabled" : "") +
+          ">" +
+          ico("right") +
+          "</button></div>"
+        : "") +
+      "</div></div>"
+    );
+  }
   function sourceView() {
-    let [start, end] = data.focusRange || offsets(data.current);
     const bytes = data.bytes;
+    const trace = data.argumentTrace;
+    let [start, end] = data.focusRange || offsets(data.current);
     while (start > 0 && (bytes[start] & 192) === 128) start--;
     while (end < bytes.length && (bytes[end] & 192) === 128) end++;
-    const decode = (b) => new TextDecoder().decode(b);
-    return (
-      '<div class="source-view"><pre>' +
-      esc(decode(bytes.subarray(0, start))) +
-      "<mark>" +
-      esc(decode(bytes.subarray(start, end))) +
-      "</mark>" +
-      esc(decode(bytes.subarray(end))) +
-      "</pre></div>"
-    );
+    const ranges = trace ? trace.finding.argument_source.ranges : [{ start, end }];
+    // Preserve every interval in the report. Limit only the number of DOM marks.
+    const selected = trace?.index ?? 0;
+    const offset = Math.floor(selected / tracePageSize) * tracePageSize;
+    const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+    const slice = (a, b) => esc(decoder.decode(bytes.subarray(a, b)));
+    let cursor = 0;
+    let html = trace ? traceHeader(trace) : "";
+    html += '<div class="source-view' + (trace ? " tracing" : "") + '"><pre>';
+    for (const [i, range] of ranges.slice(offset, offset + tracePageSize).entries()) {
+      const current = offset + i === selected;
+      html +=
+        slice(cursor, range.start) +
+        (current ? '<mark aria-current="true">' : "<mark>") +
+        slice(range.start, range.end) +
+        "</mark>";
+      cursor = range.end;
+    }
+    return html + slice(cursor, bytes.length) + "</pre></div>";
+  }
+  function tracePart(finding, index, focus = false) {
+    stop();
+    data.focusRange = null;
+    data.tab = "source";
+    data.argumentTrace = { finding, index };
+    renderDetail();
+    if (focus) {
+      const next = $("traceNext");
+      const back = $("traceBack");
+      (next && !next.disabled ? next : back || $("traceJump")).focus({ preventScroll: true });
+    }
   }
   function renderDetail() {
     const view = data.tab;
+    if (view !== "source") {
+      data.focusRange = null;
+      data.argumentTrace = null;
+    }
+    refreshChart();
     document.querySelectorAll("[data-tab]").forEach((el) => {
       el.setAttribute("aria-selected", el.dataset.tab === view);
       el.tabIndex = el.dataset.tab === view ? 0 : -1;
@@ -700,18 +806,41 @@
         ? button("copy", "Copy", "copy", "text-link")
         : view === "events"
           ? button("follow", "Current chunk", "target", "text-link")
-          : hasExperiment()
-            ? button("experiment", "Chunk experiment", "grid", "text-link teal")
-            : !archive
-              ? button("matrix", "Test chunking", "grid", "text-link teal")
-              : "";
+          : data.selected.scan?.summary.splits
+            ? button("scanResults", "Split scan", "sliders", "text-link teal")
+            : hasExperiment()
+              ? button("experiment", "Chunk experiment", "grid", "text-link teal")
+              : !archive
+                ? button("matrix", "Test chunking", "grid", "text-link teal")
+                : "";
     $("detail").innerHTML =
       view === "source" ? sourceView() : view === "events" ? eventView() : compareView();
     if (oldScroll && $("detail").firstElementChild) $("detail").firstElementChild.scrollTop = oldScroll;
     if (view === "source") {
-      const el = $("detail").querySelector("mark");
-      if (el)
-        $("detail").firstElementChild.scrollTop = el.offsetTop - $("detail").firstElementChild.offsetTop - 80;
+      const box = $("detail").querySelector(".source-view");
+      const current = box.querySelector("mark[aria-current]");
+      if (current) box.scrollTop = current.offsetTop - box.offsetTop - 80;
+      const trace = data.argumentTrace;
+      if (trace) {
+        const { finding, index } = trace;
+        on("traceNext", () => tracePart(finding, index + 1, true));
+        on("traceBack", () => tracePart(finding, index - 1, true));
+        on("traceJump", () => jump(finding.argument_source.ranges[index].first_chunk));
+        const number = $("traceIndex");
+        if (number) {
+          const go = () => {
+            if (!number.value || !number.checkValidity()) number.value = index + 1;
+            else if (number.valueAsNumber !== index + 1) tracePart(finding, number.valueAsNumber - 1, true);
+          };
+          number.onchange = go;
+          number.onkeydown = (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              go();
+            }
+          };
+        }
+      }
     }
     if (view === "events" && data.timer) focusEvent();
     on("copy", async () => {
@@ -723,6 +852,7 @@
       }
     });
     on("matrix", matrixDialog);
+    on("scanResults", () => scanDialog(data.selected.scan.summary, null, data.selected.scan.trials));
     on("experiment", experimentDialog);
     on("follow", focusEvent);
   }
@@ -803,8 +933,20 @@
               countLabel(f.end, "byte") +
               " read.";
           }
-          const origin =
-            Number.isInteger(f.source_start) && f.source_end > f.source_start
+          const trace = f.argument_source;
+          const origin = trace
+            ? '<button class="original-call trace-value" data-trace="' +
+              report.findings.indexOf(f) +
+              '">' +
+              (trace.kind === "value"
+                ? "Trace value"
+                : trace.kind === "parent_close"
+                  ? "Show parent boundary"
+                  : "Show error position") +
+              (trace.total_ranges > 1 ? " · " + countLabel(trace.total_ranges, "fragment") : "") +
+              ico("arrow") +
+              "</button>"
+            : Number.isInteger(f.source_start) && f.source_end > f.source_start
               ? '<button class="original-call" data-origin="' +
                 f.source_start +
                 "," +
@@ -848,7 +990,6 @@
     $("back").disabled = n === 1;
     $("next").disabled = n === r().chunks;
     $("play").disabled = r().chunks === 1;
-    refreshChart();
     renderDetail();
     $("diagnosis").innerHTML = diagnosis();
   }
@@ -860,6 +1001,7 @@
   }
   function jump(n) {
     stop();
+    data.argumentTrace = null;
     data.focusRange = null;
     data.current = Math.max(1, Math.min(r().chunks, n));
     showFrame();
@@ -888,6 +1030,7 @@
     );
   }
   function play() {
+    data.argumentTrace = null;
     data.focusRange = null;
     if (data.timer) {
       stop();
@@ -1234,6 +1377,177 @@
     on("referenceMatrix", matrixDialog);
     show(r().strategy === "cuts" || r().strategy === "full" ? "splits" : "widths");
   }
+  function scanDialog(summary, item, trials) {
+    const count = summary.splits;
+    const verdict = (result) =>
+      result.ok ? "Passed" : result.codes.map((code) => reasons[code] || code).join(", ");
+    const status = (result) =>
+      '<span class="scan-verdict' +
+      (result.ok ? "" : " fail") +
+      '">' +
+      ico(result.ok ? "check" : "fail") +
+      esc(verdict(result)) +
+      "</span>";
+    const firstChange = summary.bands.find((b) => b.changed)?.first;
+    const initial = (r().cuts?.length === 1 && r().cuts[0]) || firstChange || 1;
+    const engine = summary.engine + (summary.version ? " " + summary.version : "");
+    const mode =
+      summary.oracle === "wire-replay"
+        ? "Replaying this capture only checks transport boundaries."
+        : (oracle[summary.oracle] || "No valid baseline") + ".";
+    const notice =
+      item && c().recording
+        ? "The reference parser checks the saved input against the recording’s baseline. This does not rerun the original framework."
+        : mode;
+    const stops = summary.bands.map(
+      (b) =>
+        (b.ok ? "#30a997" : "#f18078") +
+        " " +
+        ((b.first - 1) * 100) / count +
+        "% " +
+        (b.last * 100) / count +
+        "%",
+    );
+    const bands = summary.bands
+      .map((b, i) => {
+        const interval = b.first === b.last ? b.first : b.first + "–" + b.last;
+        const paths = [...new Set(b.signature.map((row) => row[3]).filter(Boolean))];
+        return (
+          '<button data-band="' +
+          i +
+          '"><code>' +
+          interval +
+          "</code><span>" +
+          countLabel(b.last - b.first + 1, "split") +
+          "</span>" +
+          status(b) +
+          (paths.length ? "<small>" + esc(paths.join(", ")) + "</small>" : "") +
+          "</button>"
+        );
+      })
+      .join("");
+    modal(
+      "Byte split scan",
+      '<div class="scan-info"><strong>' +
+        esc(engine) +
+        " · " +
+        countLabel(summary.bytes, "byte") +
+        "</strong><p>" +
+        esc(notice) +
+        "</p></div>" +
+        '<div class="scan-stats"><div><b>' +
+        count +
+        "</b>Split points</div><div><b>" +
+        summary.passed +
+        "</b>Passed</div><div><b>" +
+        summary.failed +
+        "</b>Failed</div></div>" +
+        '<div class="scan-control"><button id="wholeScan">One chunk ' +
+        ico("arrow") +
+        "</button>" +
+        status(summary.control) +
+        "</div>" +
+        '<p id="scanDelta">' +
+        (summary.changed
+          ? countLabel(summary.changed, "split") + " changed the one-chunk diagnosis."
+          : "Every split produced the same diagnosis as one chunk.") +
+        "</p>" +
+        '<div class="split-select"><label for="splitInput">Split after byte</label>' +
+        '<input class="field mono" id="splitInput" type="number" step="1" min="1" max="' +
+        count +
+        '" value="' +
+        initial +
+        '"><div id="selectedVerdict" aria-live="polite"></div></div>' +
+        '<input id="splitRange" type="range" aria-label="Byte split position" min="1" max="' +
+        count +
+        '" value="' +
+        initial +
+        '" step="1">' +
+        '<div class="split-context mono" id="splitContext"></div><div class="split-ticks" id="splitTicks"></div>' +
+        '<div class="scan-bands" id="scanBands">' +
+        bands +
+        "</div>",
+      (archive ? "" : button("saveScan", "Save report", "download", "text-link first")) +
+        button("cancel", "Close") +
+        button("replaySplit", "Replay split", "play", "btn primary"),
+    );
+    const slider = $("splitRange");
+    const field = $("splitInput");
+    const selected = $("selectedVerdict");
+    slider.style.backgroundImage = "linear-gradient(90deg, " + stops.join(",") + ")";
+    const bytes = data.bytes;
+    function sync(n) {
+      const index = summary.bands.findIndex((b) => b.first <= n && n <= b.last);
+      if (index < 0 || !Number.isInteger(n)) return;
+      field.value = slider.value = n;
+      $("replaySplit").disabled = false;
+      const band = summary.bands[index];
+      selected.innerHTML = status(band);
+      slider.setAttribute("aria-valuetext", "After byte " + n + " · " + verdict(band));
+      const old = $("scanBands").querySelector('[aria-current="true"]');
+      old?.removeAttribute("aria-current");
+      const current = $("scanBands").children[index];
+      current.setAttribute("aria-current", "true");
+      const inside = (bytes[n] & 192) === 128;
+      function show(a, b) {
+        const chunk = bytes.subarray(a, b);
+        if (inside || c().input_b64) return hex(chunk);
+        return new TextDecoder()
+          .decode(chunk)
+          .replaceAll("\n", "↵")
+          .replaceAll("\r", "␍")
+          .replaceAll("\t", "⇥");
+      }
+      const length = inside || c().input_b64 ? 7 : 25;
+      let a = Math.max(0, n - length),
+        b = Math.min(bytes.length, n + length);
+      if (!inside && !c().input_b64) {
+        while (a > 0 && (bytes[a] & 192) === 128) a--;
+        while (b < bytes.length && (bytes[b] & 192) === 128) b++;
+      }
+      $("splitContext").innerHTML =
+        '<span dir="ltr">' + esc(show(a, n)) + '</span><i></i><span dir="ltr">' + esc(show(n, b)) + "</span>";
+      $("splitTicks").innerHTML =
+        "<span>" +
+        n +
+        " B</span><span>" +
+        (c().input_b64 ? "Hex preview" : inside ? "Inside a UTF-8 character" : "Byte boundary") +
+        "</span><span>" +
+        (bytes.length - n) +
+        " B</span>";
+    }
+    slider.oninput = () => sync(Number(slider.value));
+    field.oninput = () => {
+      $("replaySplit").disabled = !field.value || !field.validity.valid;
+      if (!$("replaySplit").disabled) sync(field.valueAsNumber);
+    };
+    $("scanBands").onclick = (e) => {
+      const btn = e.target.closest("[data-band]");
+      if (btn) sync(summary.bands[Number(btn.dataset.band)].first);
+    };
+    async function replay(offset) {
+      if (trials) {
+        const previous = data.selected;
+        const pick = { ...trials[offset], id: previous.id, scan: previous.scan };
+        const i = data.entries.indexOf(previous);
+        data.entries[i] = pick;
+        $("dialog").close();
+        data.filter = "all";
+        $("search").value = "";
+        choose(pick);
+      } else {
+        const result = await post("analyze", { ...item, strategy: "full", cuts: offset ? [offset] : [] });
+        install(result, true);
+      }
+    }
+    on("wholeScan", () => task(() => replay(0)));
+    on("replaySplit", () => task(() => replay(Number(slider.value))));
+    on("saveScan", () =>
+      task(async () => download(await post("html", item, { scan: true }), ".splits.html")),
+    );
+    sync(initial);
+  }
+
   function matrixDialog() {
     const recorded = !!c().recording;
     const item = recorded ? nativeCase() : { ...c() };
@@ -1245,7 +1559,15 @@
           ? "The recording has fixed boundaries. These tests run the reference parser on the same input against the recorded non-streaming baseline."
           : "Compare six chunk strategies on the same input. Select any row to replay it.") +
         '</div><div id="matrixList" class="matrix">Checking…</div>',
-      button("cancel", "Close"),
+      (r().bytes > 1 && r().bytes <= 1024
+        ? button("scanSplits", "Scan all byte splits", "sliders", "btn first")
+        : '<span class="hint first">Split scan supports 2–1,024 bytes.</span>') + button("cancel", "Close"),
+    );
+    on("scanSplits", () =>
+      task(async () => {
+        const summary = await post("sweep", item);
+        if ($("dialog").open && $("scanSplits")) scanDialog(summary, item, null);
+      }),
     );
     task(async () => {
       const rows = (await post("matrix", item)).runs;
@@ -1419,6 +1741,8 @@
       "User guide",
       "<h3>Read the timeline</h3><p>Pick a case. Bar height shows relative chunk size. Teal marks tool output and red marks a finding. Long inputs group neighboring chunks. Click, drag or use the arrow keys to inspect one chunk.</p>" +
         "<h3>Track a missing call</h3><p>StreamCheck pairs calls by choice and tool index. Expand a row to compare names, IDs and arguments. A missing call may only become certain at the end of the stream. The marker shows when the loss became observable.</p>" +
+        "<h3>Trace an argument</h3><p>Use <b>Trace value</b> on a field difference to highlight its raw bytes. Amber bars mark the contributing chunks. Step between fragments to inspect an interleaved call. A missing field points to its parent’s closing delimiter. For malformed JSON the marker shows the decoder position or the last character received.</p>" +
+        "<h3>Find sensitive boundaries</h3><p>Open <b>Test chunking</b> and select <b>Scan all byte splits</b> for inputs of 2–1,024 bytes. The scan compares every two-chunk partition with a one-chunk control. Select any interval or move the slider to replay a split. Saved scans open directly from the <b>Split scan</b> button.</p>" +
         "<h3>Know the source</h3><p>Recordings capture specific parser or SDK versions in isolation. Protocol fixtures exercise event formats. Simulations deliberately drop or merge calls to show how boundaries affect output.</p>" +
         (archive
           ? "<h3>Using an offline report</h3><p>Replay events and export cases here. To edit inputs or change chunk boundaries, run <code>python3 -m streamcheck ui --open</code> from the project folder.</p>"
@@ -1588,6 +1912,7 @@
     on("tabs", (e) => {
       const tab = e.target.closest("[data-tab]");
       if (tab) {
+        data.argumentTrace = null;
         data.focusRange = null;
         data.tab = tab.dataset.tab;
         renderDetail();
@@ -1604,8 +1929,16 @@
       }
     });
     on("workspace", (e) => {
+      const trace = e.target.closest("[data-trace]");
+      if (trace) {
+        tracePart(r().findings[Number(trace.dataset.trace)], 0);
+        $("inspection").scrollIntoView({ block: "nearest" });
+        $("traceJump").focus({ preventScroll: true });
+        return;
+      }
       const source = e.target.closest("[data-origin]");
       if (source) {
+        data.argumentTrace = null;
         stop();
         data.tab = "source";
         data.focusRange = source.dataset.origin.split(",").map(Number);

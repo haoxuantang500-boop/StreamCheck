@@ -27,6 +27,7 @@ from .reports import (
     verify_corpus,
     write_text,
 )
+from .sweep import groups, partitions, summarize
 
 
 def _count(n: int, noun: str) -> str:
@@ -150,11 +151,7 @@ def _cases(args: argparse.Namespace) -> Iterator[Case]:
 
 def _plans(case: Case, args: argparse.Namespace) -> Iterator[Plan]:
     if args.sweep:
-        if len(case.data) > 1024:
-            raise ValueError("--sweep is limited to 1024 bytes per case")
-        yield Plan.make(case.data, "full")
-        for i in range(1, len(case.data)):
-            yield Plan.custom(len(case.data), [i])
+        yield from partitions(case)
     elif args.matrix or args.strategy:
         for spec in DEFAULT_MATRIX if args.matrix else args.strategy:
             yield case.plan(spec)
@@ -190,8 +187,14 @@ def _run_checks(args: argparse.Namespace) -> list[Result]:
             raise ValueError(
                 "recorded deltas have fixed boundaries. Use --parser native or --adapter SCRIPT to re-parse"
             )
+        baseline = original.expected
+        if original.recording and args.parser and not adapter and baseline is None:
+            # Match the UI when re-parsing a recording with the reference parser.
+            # Validating the recording also checks its original byte boundaries.
+            baseline = analyze(original, trace=False).expected
         case = replace(
             original,
+            expected=baseline,
             format=args.format or original.format,
             parser=args.parser or ("native" if adapter else original.parser),
             recording=None if args.parser or adapter else original.recording,
@@ -203,7 +206,9 @@ def _run_checks(args: argparse.Namespace) -> list[Result]:
                 adapter=adapter,
                 ignore_ids=args.ignore_ids,
                 require_baseline=args.require_baseline,
-                trace=not args.sweep or bool(args.html),
+                # Keep field locations identical for JSON, JUnit and HTML, even
+                # when the same invocation writes more than one report format.
+                trace=not args.sweep or bool(args.html or args.json or args.junit),
             )
             results.append(result)
             if not result.ok and args.repro:
@@ -277,10 +282,31 @@ def _replay(paths: list[Path]) -> tuple[list[Result], dict[int, str]]:
     return results, errors
 
 
+def _source_summary(source: dict) -> str:
+    label = {
+        "value": "Value",
+        "parent_close": "Parent closing delimiter",
+        "syntax": "JSON error position",
+        "end": "Last argument character",
+    }[source["kind"]]
+    locations = []
+    for part in source["ranges"][:3]:
+        first, last = part["first_chunk"], part["last_chunk"]
+        chunks = f"#{first}" if first == last else f"#{first}–#{last}"
+        locations.append(f"[{part['start']}, {part['end']}) {chunks}")
+    if source["total_ranges"] > len(locations):
+        locations.append(f"+{source['total_ranges'] - len(locations)} more")
+    return f"{label} · bytes and chunks · " + " · ".join(locations)
+
+
 def _output(args: argparse.Namespace, results: list[Result], errors: dict[int, str]) -> None:
     checking = args.command == "check"
+    sweeping = checking and args.sweep
+    scans = [summarize(group) for group in groups(results)] if sweeping else []
     if args.json:
-        report = json_summary(results, trace=not getattr(args, "sweep", False))
+        report = json_summary(results, trace=not sweeping)
+        if scans:
+            report["scans"] = scans
         if not checking:
             report["verification_errors"] = list(errors.values())
         if args.json == "-":
@@ -290,19 +316,31 @@ def _output(args: argparse.Namespace, results: list[Result], errors: dict[int, s
     if args.junit:
         write_text(args.junit, junit(results, None if checking else errors))
     if args.html:
-        write_text(args.html, html_report(results))
+        write_text(args.html, html_report(results, sweep=sweeping, demo=args.command == "corpus"))
     if args.json != "-":
+        for scan in scans:
+            print(
+                f"Split scan · {scan['name']} · {scan['splits']} splits · {scan['passed']} passed · "
+                f"{scan['failed']} failed · {scan['changed']} differ from the one-chunk diagnosis"
+            )
+            if not args.quiet:
+                for band in scan["bands"][:16]:
+                    label = str(band["first"])
+                    if band["first"] != band["last"]:
+                        label += f"–{band['last']}"
+                    print(f"      Split after byte {label}  {', '.join(band['codes']) or 'PASS'}")
+                if len(scan["bands"]) > 16:
+                    print("      More intervals available in --json or --html")
         for i, r in enumerate(results):
+            if sweeping and len(r.plan.ends) > 1:
+                continue
             if args.quiet and (r.ok if checking else i not in errors):
                 continue
             calls = _count(len(r.out.calls), "call")
             if r.expected is not None:
                 calls = f"{len(r.out.calls)}/{_count(len(r.expected), 'call')}"
-            spec = r.plan.spec
-            if spec == "cuts" and len(r.plan.ends) <= 7:
-                spec += ":" + ",".join(str(n) for n in r.plan.ends[:-1])
             print(
-                f"{'PASS' if r.ok else 'FAIL'}  {r.case.name} · {r.engine} {r.version} · {spec} · "
+                f"{'PASS' if r.ok else 'FAIL'}  {r.case.name} · {r.engine} {r.version} · {r.plan.label} · "
                 f"{_count(len(r.plan.ends), 'chunk')} · {calls} · {r.oracle}"
             )
             for finding in r.out.findings[:8]:
@@ -310,6 +348,8 @@ def _output(args: argparse.Namespace, results: list[Result], errors: dict[int, s
                     f"      {finding['code']} @ chunk {finding['chunk']}, byte {finding['end']}  "
                     f"{finding['message']}"
                 )
+                if "argument_source" in finding:
+                    print("        " + _source_summary(finding["argument_source"]))
             if r.out.issue_count > 8:
                 print(f"      … {r.out.issue_count - 8} more")
         n = len(results)

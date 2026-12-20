@@ -22,6 +22,13 @@ class Plan:
     spec: str
     ends: tuple[int, ...]  # exclusive ends, including the last byte
 
+    @property
+    def label(self) -> str:
+        """Show short custom partitions in a form the CLI can replay."""
+        if self.spec == "cuts" and len(self.ends) <= 7:
+            return "cuts:" + ",".join(str(n) for n in self.ends[:-1])
+        return self.spec
+
     @classmethod
     def custom(cls, size: int, cuts: list[int] | tuple[int, ...]) -> Plan:
         prev = 0

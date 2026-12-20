@@ -1,0 +1,40 @@
+{
+  "schema": "streamcheck/1",
+  "name": "Split argument value",
+  "format": "sse",
+  "parser": "native",
+  "strategy": "bytes:19",
+  "input": "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_stock\",\"arguments\":\"{\\\"items\\\":[{\\\"sku\\\":\\\"KB-\"}},{\"index\":1,\"function\":{\"name\":\"get_stock\",\"arguments\":\"{\\\"items\\\":[{\\\"sku\\\":\\\"KB-\"}}]}}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"140\\\"}]}\"}},{\"index\":0,\"function\":{\"arguments\":\"14\"}}]}}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"0\\\"}]}\"}}]}}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+  "expected": [
+    {
+      "choice": 0,
+      "index": 0,
+      "id": null,
+      "name": "get_stock",
+      "arguments": {
+        "items": [
+          {
+            "sku": "KB-104"
+          }
+        ]
+      }
+    },
+    {
+      "choice": 0,
+      "index": 1,
+      "id": null,
+      "name": "get_stock",
+      "arguments": {
+        "items": [
+          {
+            "sku": "KB-140"
+          }
+        ]
+      }
+    }
+  ],
+  "notes": "Two interleaved calls both emit KB-140. Only call #0 should have requested KB-104. Trace /items/0/sku to see its three fragments without highlighting the identical value in call #1. This is a synthetic protocol fixture.",
+  "source": {
+    "category": "fixture"
+  }
+}

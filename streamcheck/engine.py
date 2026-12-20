@@ -11,6 +11,7 @@ from . import __version__
 from .adapter import Adapter, playback
 from .chunks import Plan
 from .inspect import Inspector
+from .locations import locate_arguments
 from .model import Case, Obj, normalize
 from .raw import Scanner, batch
 from .wire import Wire
@@ -234,7 +235,11 @@ def analyze(
             "Provide a baseline to detect calls omitted upstream",
         )
     if expected is not None:
-        out.compare(expected, ignore_ids=ignore_ids)
+        out.compare(expected, ignore_ids=ignore_ids, final_snapshot=oracle == "final-output")
+    if trace and out.findings and recording is None and case.parser != "merge":
+        locate_arguments(case.data, plan, out.findings, out.slots)
+    for slot in out.slots.values():
+        slot.sources.clear()
     out.events.sort(key=lambda e: e["end"])
     out.findings.sort(key=lambda e: e["end"])
     return Result(

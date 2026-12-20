@@ -1972,3 +1972,327 @@ textarea.field {
   outline: 2px solid #51bda7;
   outline-offset: 3px;
 }
+
+/* Raw argument locations and transport boundaries are independent. */
+.legend i.trace-dot {
+  background: #ffca73;
+}
+.bar.traced:not(.bad) .unit {
+  background: #bc8230;
+  border-color: #f9ce88;
+}
+.bar.trace-active .unit {
+  box-shadow: 0 0 0 2px #ffce86;
+}
+.bar.trace-active:not(.bad) .unit {
+  background: linear-gradient(#ffcf7e, #eca138);
+}
+.trace-header {
+  background: #fffbf3;
+  border-bottom: 1px solid #f1e3c9;
+  padding: 12px 22px;
+  font-size: 12px;
+  color: #7b4c13;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.trace-summary,
+.trace-summary > span,
+.trace-controls,
+.trace-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.trace-summary > span,
+.trace-controls > button {
+  font-weight: 600;
+}
+.trace-summary code {
+  background: #f9ebd5;
+  padding: 3px 6px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.trace-header .ico {
+  width: 15px;
+  height: 15px;
+}
+.trace-nav {
+  gap: 7px;
+}
+.trace-nav input {
+  border: 1px solid #dec8a2;
+  border-radius: 5px;
+  width: 6.5em;
+  padding: 4px;
+  font: inherit;
+  color: inherit;
+  text-align: center;
+}
+.trace-nav button {
+  border-radius: 6px;
+  background: white;
+  border: 1px solid #efdfc1;
+  width: 27px;
+  height: 27px;
+}
+.trace-nav button:not(:disabled):hover {
+  background: #faebd3;
+}
+.trace-controls > button {
+  gap: 4px;
+}
+.trace-controls > button:hover {
+  text-decoration: underline;
+}
+.source-view.tracing {
+  max-height: 302px;
+}
+.tracing mark {
+  background: #fdf0ce;
+  color: #6b4614;
+  box-shadow: 0 0 0 2px #fdf0ce;
+}
+.tracing mark[aria-current] {
+  background: #ffd076;
+  color: #512f0a;
+  box-shadow: 0 0 0 2px #ffd076;
+}
+@media (max-width: 700px) {
+  .trace-header,
+  .source-view {
+    padding: 12px 14px;
+  }
+  .trace-nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .trace-nav button {
+    width: 33px;
+    height: 33px;
+  }
+  .trace-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .tracing pre {
+    font-size: 12px;
+  }
+  .original-call.trace-value {
+    display: flex;
+    white-space: normal;
+    text-align: left;
+    margin: 6px 0 0;
+  }
+}
+
+.scan-info {
+  overflow-wrap: anywhere;
+}
+.scan-info p,
+#scanDelta {
+  font-size: 12px;
+}
+.scan-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 0;
+  margin: 14px 0 10px;
+}
+.scan-stats div {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.scan-stats div + div {
+  border-left: 1px solid var(--line);
+}
+.scan-stats b {
+  display: block;
+  font: 600 21px/1.3 var(--mono);
+  color: var(--ink);
+}
+.scan-stats div:nth-child(2) b {
+  color: var(--teal);
+}
+.scan-stats div:nth-child(3) b {
+  color: var(--red);
+}
+.scan-control,
+.split-select,
+.scan-verdict,
+.split-ticks {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.scan-control {
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+#wholeScan {
+  color: var(--teal);
+  font-weight: 550;
+}
+#wholeScan:hover {
+  text-decoration: underline;
+}
+.scan-verdict {
+  color: var(--teal);
+  font-weight: 550;
+  font-size: 12px;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.scan-verdict.fail {
+  color: var(--red);
+}
+.scan-control .ico,
+.scan-verdict .ico {
+  width: 15px;
+  height: 15px;
+}
+.split-select {
+  margin: 14px 0 5px;
+  padding-top: 13px;
+  border-top: 1px solid var(--light);
+  font-weight: 550;
+}
+#splitInput {
+  width: 83px;
+  height: 32px;
+}
+#selectedVerdict {
+  margin-left: auto;
+}
+#splitRange {
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  height: 13px;
+  border-radius: 4px;
+  appearance: none;
+  outline-offset: 4px;
+  margin: 16px 0;
+  background: #d8ebea;
+  background-size: 100% 100%;
+}
+#splitRange::-webkit-slider-thumb {
+  appearance: none;
+  background: #1b3448;
+  width: 12px;
+  height: 26px;
+  border: 2px solid white;
+  border-radius: 5px;
+  box-shadow: 0 1px 4px #15293e50;
+}
+#splitRange::-moz-range-thumb {
+  width: 10px;
+  height: 24px;
+  cursor: pointer;
+  background: #1b3448;
+  border: 2px solid white;
+  border-radius: 5px;
+}
+#splitRange:focus-visible {
+  outline: 2px solid #31a69380;
+}
+.split-context {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2px minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  font-size: 12px;
+  background: #162737;
+  color: #d4e5f2;
+  border-radius: 8px;
+  padding: 8px 13px;
+}
+.split-context span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+}
+.split-context span:first-child {
+  text-align: right;
+  display: flex;
+  justify-content: flex-end;
+}
+.split-context i {
+  height: 22px;
+  background: #ffca73;
+  border-radius: 4px;
+}
+.split-ticks {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  justify-content: space-between;
+}
+.scan-bands {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  max-height: 212px;
+  overflow: auto;
+}
+.scan-bands button {
+  width: 100%;
+  justify-content: start;
+  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr minmax(0, 1.5fr);
+  gap: 4px 12px;
+  white-space: normal;
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+}
+.scan-bands button[aria-current] {
+  background: #eff8f7;
+  box-shadow: inset 3px 0 var(--teal);
+}
+.scan-bands button:hover {
+  background: #f4f7fa;
+}
+.scan-bands button + button {
+  border-top: 1px solid var(--line);
+}
+.scan-bands button code {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.scan-bands button .scan-verdict {
+  justify-self: end;
+}
+.scan-bands button small {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .scan-bands button {
+    grid-template-columns: 1fr auto;
+  }
+  .scan-bands button .scan-verdict {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  .scan-stats div {
+    font-size: 11px;
+  }
+  #saveScan .ico {
+    display: none;
+  }
+}
