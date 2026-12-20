@@ -1,4 +1,5 @@
 import json
+import re
 import threading
 from http.client import HTTPConnection
 
@@ -39,6 +40,61 @@ def test_local_assets(server):
         assert len(data) > 100
     assert len(json.loads(data)["entries"]) == len(catalog())
     assert request(server, "/../pyproject.toml")[0].status == 404
+
+
+def test_demo_status_describes_the_example_without_changing_the_verdict(server):
+    data = json.loads(request(server, "/api/corpus")[1])
+    for row, spec in zip(data["entries"], catalog(), strict=True):
+        assert row.get("demo") == (spec["category"] if spec["codes"] else None)
+        assert row["report"]["ok"] == (not spec["codes"])
+        assert "demo" not in row["case"] and "demo" not in row["report"]
+    for trial in data["experiment"]:
+        row = trial["entry"]
+        assert row.get("demo") == (None if row["report"]["ok"] else "recorded")
+
+
+def test_demo_export_requires_the_original_case_and_an_explicit_reference(server):
+    def export(item, **extra):
+        text = process("/api/html", {"case": item, **extra}).decode()
+        payload = re.search(
+            r'<script id="archive" type="application/json">(.+?)</script>', text, re.S
+        )
+        assert payload
+        return json.loads(payload[1])["entries"][0]
+
+    corpus = json.loads(request(server, "/api/corpus")[1])
+    example_row = corpus["entries"][0]
+    original, key = example_row["case"], example_row["id"]
+    assert export(original, exampleId=key)["demo"] == "recorded"
+    assert "demo" not in export(original)
+    assert "demo" not in export(original, exampleId="unknown")
+    # Same name, recording and error code. A different baseline is a new check.
+    modified = export(
+        original,
+        exampleId=key,
+        expectedText=json.dumps(
+            [
+                {"name": "get_weather", "arguments": {"city": "London"}},
+                {"name": "get_weather", "arguments": {"city": "Paris"}},
+            ]
+        ),
+    )
+    assert modified["report"]["findings"][0]["code"] == "MISSING_CALL"
+    assert "demo" not in modified
+    trial = next(t["entry"] for t in corpus["experiment"] if not t["entry"]["report"]["ok"])
+    assert export(trial["case"], exampleId=trial["id"])["demo"] == "recorded"
+    assert "demo" not in export(trial["case"], exampleId="experiment-0")
+
+
+def test_import_cannot_claim_a_demo_label():
+    item = example("chat-missing").as_dict()
+    item["source"] = {"category": "fixture", "demo": True, "exampleId": "chat-missing"}
+    data = json.loads(process("/api/analyze", {"case": item}))
+    assert not data["report"]["ok"]
+    assert "demo" not in data
+    for key in ("demo", "_example_id"):
+        with pytest.raises(ValueError, match="unknown case fields"):
+            process("/api/analyze", {"case": {**item, key: "chat-missing"}})
 
 
 def test_server_guards_and_bad_inputs(server):

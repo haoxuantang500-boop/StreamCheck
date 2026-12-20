@@ -77,6 +77,10 @@ def process(path: str, request: Obj) -> bytes:
         )
     result = analyze(case, **flags)
     if path == "/api/html":
+        if "exampleId" in request:
+            # A standalone export retains the label only if dataset() can
+            # verify it against the bundled recording or example.
+            case._example_id = string(request["exampleId"], "example ID")
         return html_report([result]).encode("utf-8")
     if path == "/api/minimize":
         if len(case.data) > 64 * 1024:

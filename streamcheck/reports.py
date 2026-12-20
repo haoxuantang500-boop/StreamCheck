@@ -12,6 +12,7 @@ from xml.etree import ElementTree as ET
 from . import __version__
 from .chunks import Plan
 from .engine import Result, analyze
+from .inspect import same
 from .model import Case, Obj, loads
 from .sweep import groups, scan, summarize
 
@@ -27,15 +28,21 @@ def catalog() -> list[Obj]:
 def example(slug: str) -> Case:
     if not any(item["id"] == slug for item in catalog()):
         raise ValueError(f"unknown example {slug!r}")
-    return Case.read(EXAMPLES / f"{slug}.case.json")
+    case = Case.read(EXAMPLES / f"{slug}.case.json")
+    case._example_id = slug
+    return case
 
 
 def dump(value: object) -> str:
     return json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
 
 
-def entry(result: Result, key: str) -> Obj:
-    return {"id": key, "case": result.reproduction(), "report": result.report(bounds=True)}
+def entry(result: Result, key: str, *, demo: str | None = None) -> Obj:
+    """Keep demo labels on the view, separate from the case and its real diagnosis."""
+    row: Obj = {"id": key, "case": result.reproduction(), "report": result.report(bounds=True)}
+    if demo and not result.ok:
+        row["demo"] = demo
+    return row
 
 
 def json_summary(results: list[Result], trace: bool = True) -> Obj:
@@ -149,14 +156,14 @@ def xlam_experiment() -> list[Obj]:
                 "Widths count Unicode characters. Token counts can differ."
             ),
         )
-        entries.append({"spec": spec, "entry": entry(analyze(trial), f"experiment-{i}")})
+        replay = entry(analyze(trial), f"experiment-{i}", demo="recorded")
+        entries.append({"spec": spec, "entry": replay})
     return entries
 
 
 def dataset(results: list[Result], *, builtin: bool = False) -> Obj:
-    keys = (
-        [item["id"] for item in catalog()] if builtin else [f"run-{i}" for i in range(len(results))]
-    )
+    library = {item["id"]: item for item in catalog()}
+    keys = list(library) if builtin else [f"run-{i}" for i in range(len(results))]
     data: Obj = {
         "version": __version__,
         "entries": [entry(r, k) for r, k in zip(results, keys, strict=True)],
@@ -169,13 +176,31 @@ def dataset(results: list[Result], *, builtin: bool = False) -> Obj:
         for r in results
     ):
         data["experiment"] = xlam_experiment()
+    trials = {t["entry"]["id"]: t["entry"] for t in data.get("experiment", [])}
+    for result, row in zip(results, data["entries"], strict=True):
+        ref = result.case._example_id
+        if not ref or result.ok:
+            continue
+        # A reference alone is insufficient. Check the full replay including the
+        # baseline, engine, cuts and diagnosis after CLI overrides or a web export.
+        if ref in library:
+            spec = library[ref]
+            if spec["codes"] == [f["code"] for f in result.out.findings] and same(
+                row["case"], analyze(example(ref)).reproduction()
+            ):
+                row["demo"] = spec["category"]
+        elif ref in trials and same(row["case"], trials[ref]["case"]):
+            row["demo"] = "recorded"
     return data
 
 
-def _scan_data(runs: list[Result]) -> Obj:
+def _scan_data(runs: list[Result], *, simulation: bool = False) -> Obj:
     return {
         "summary": summarize(runs),
-        "trials": [entry(run, f"split-{i}") for i, run in enumerate(runs)],
+        "trials": [
+            entry(run, f"split-{i}", demo="simulation" if simulation else None)
+            for i, run in enumerate(runs)
+        ],
     }
 
 
@@ -191,8 +216,8 @@ def html_report(results: list[Result], *, sweep: bool = False, demo: bool = Fals
         data = dataset(results)
         if demo:
             for row, result in zip(data["entries"], results, strict=True):
-                if result.case.parser == "single":
-                    row["scan"] = _scan_data(list(scan(result.case, trace=True)))
+                if result.case.parser == "single" and row.get("demo") == "simulation":
+                    row["scan"] = _scan_data(list(scan(result.case, trace=True)), simulation=True)
     payload = json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     payload = payload.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     template = (STATIC / "index.html").read_text(encoding="utf-8")

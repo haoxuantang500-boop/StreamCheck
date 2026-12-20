@@ -1,4 +1,4 @@
-# StreamCheck 0.3.0 validation
+# StreamCheck 0.3.1 validation
 
 These results were measured on macOS arm64 on December 20, 2026. The [GitHub Actions history](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml) has separate Ubuntu results and downloadable reports for each run.
 
@@ -33,12 +33,13 @@ The `replay` command prints `FAIL` for the saved xLAM parser result and `Verifie
 
 | Check | Observed result |
 | --- | --- |
-| Python versions | 238 tests passed on each of 3.10.20, 3.11.15, 3.12.13, 3.13.13 and 3.14.6. |
-| Line coverage | 94.97% for the `streamcheck` Python package. Browser assets and optional external adapters are outside this measurement. |
+| Python versions | 242 tests passed on each of 3.10.20, 3.11.15, 3.12.13, 3.13.13 and 3.14.6. |
+| Line coverage | 95.03% for the `streamcheck` Python package. Browser assets and optional external adapters are outside this measurement. |
 | Browser | Headless Chrome exercised import, playback, boundary reduction, version comparisons, number precision, field tracing, scans and reopening exported reports from disk. A 78-fragment trace remained navigable across the 64th fragment. The offline report made zero HTTP requests during replay. |
-| Layout | The browser test checked the workspace at six widths from 360 to 1,440 pixels. The trace and split controls were also checked at 320 pixels. |
+| Demo labels | All 12 built-in failure cases retained their labels in HTML. The 6 passing cases and a reimported recording had no demo labels. The reimported recording still reported the missing Chicago call. |
+| Layout | The demo badge and diagnosis were checked at 18 widths from 320 to 1,440 pixels, including a 653-pixel split view. The trace and split controls were also checked at 320 pixels. |
 | Workflow and static checks | actionlint 1.7.12, Ruff, mypy and the JavaScript syntax check passed. |
-| Upstream code | All seven fresh parser and SDK recordings matched the saved output and diagnostic signatures. The 114-run xLAM experiment reproduced the bundled JSON byte for byte. |
+| Upstream recordings | During 0.3.0 validation, all seven fresh parser and SDK recordings matched the saved output and diagnostic signatures. The 114-run xLAM experiment reproduced the bundled JSON byte for byte. Version 0.3.1 replays these same recordings. |
 
 Each Python job uploads `tests.xml`, `corpus.xml`, `corpus.json`, `corpus.html`, `kernel.json`, `matrix.xml`, `splits.xml` and `splits.json`. For a failed split, use its JUnit label as a replay strategy, such as `-s cuts:65`. In the corpus artifacts, a successful verification means the diagnostic matched the expected outcome.
 

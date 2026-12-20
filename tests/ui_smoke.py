@@ -23,6 +23,10 @@ def exercise(page: Page, url: str, tmp: Path) -> None:
     el = page.locator
     expect(el("html")).to_have_attribute("lang", "en")
     expect(el("#name")).to_have_text("Parallel weather calls")
+    expect(el("#badge")).to_have_text("Known failure demo")
+    expect(el(".case-item.active .demo-tag")).to_have_text("Demo")
+    expect(el(".demo-context")).to_contain_text("Demo · Known failure reproduced")
+    expect(el(".demo-context")).to_contain_text("the missing tool call in this SGLang recording")
     expect(el("#diagnosis")).to_contain_text("Missing tool call #1")
     expect(el("#diagnosis")).to_contain_text("chunk 24")
     expect(el("#diagnosis")).to_contain_text("chunk 25")
@@ -39,10 +43,13 @@ def exercise(page: Page, url: str, tmp: Path) -> None:
     expect(el("mark")).to_contain_text("Chicago")
     expect(el("mark")).not_to_contain_text("London")
     el('[data-entry="kernel-145"]').click()
+    expect(el(".demo-context")).to_have_count(1)
+    expect(el(".diagnosis")).to_have_count(3)
     el("#peers").click()
     expect(el(".peer")).to_have_count(2)
     el(".peer").last.click()
     expect(el("#badge")).to_contain_text("Passed")
+    expect(el(".demo-context")).to_have_count(0)
     el("#search").fill("vllm")
     expect(el(".case-item")).to_have_count(2)
     el('[data-filter="failed"]').click()
@@ -57,6 +64,7 @@ def exercise(page: Page, url: str, tmp: Path) -> None:
     expect(el(".cell.ok")).to_have_count(0)
     el('[data-experiment="48"]').click()
     expect(el("#current")).to_have_text("02")
+    expect(el(".demo-context")).to_contain_text("vLLM recording")
     expect(el("#diagnosis")).to_contain_text("INVALID_ARGUMENTS")
     el("#experiment").click()
     el("#widths").click()
@@ -68,7 +76,9 @@ def exercise(page: Page, url: str, tmp: Path) -> None:
     el("#back").click()
     expect(el("#current")).to_have_text("24")
     expect(el("#diagnosis")).to_contain_text("Waiting")
+    expect(el(".demo-context")).to_have_count(0)
     el("#next").click()
+    expect(el(".demo-context")).to_have_count(1)
     el("#play").click()
     expect(el("#play")).to_have_attribute("aria-label", "Pause")
     el("#play").click()
@@ -123,6 +133,9 @@ def exercise(page: Page, url: str, tmp: Path) -> None:
     expect(el("#caseName")).to_have_value("download.case.json")
     el("#run").click()
     expect(el("#diagnosis")).to_contain_text("MISSING_CALL")
+    expect(el("#badge")).to_have_text("Missing call")
+    expect(el(".demo-context, .case-item.active .demo-tag")).to_have_count(0)
+    assert not page.title().startswith("Demo")
     el("#import").click()
     el("#raw").fill('{"name":"echo","arguments":{},"id":"stream"}')
     el("#expect").fill('[{"name":"echo","arguments":{},"id":"full"}]')
@@ -207,6 +220,7 @@ def scan_and_trace(page: Page, url: str, tmp: Path) -> None:
     page.goto(url)
     el = page.locator
     el('[data-entry="chat-split-value"]').click()
+    expect(el(".demo-context")).to_contain_text("synthetic example")
     trace_field(page)
     el('[data-entry="responses-identity"]').click()
     expect(el("#diagnosis")).to_contain_text("ITEM_MISMATCH")
@@ -220,6 +234,7 @@ def scan_and_trace(page: Page, url: str, tmp: Path) -> None:
     expect(el("#splitContext")).to_contain_text("e5")
     el("#cancel").click()
     el('[data-entry="single-callback"]').click()
+    expect(el(".demo-context")).to_contain_text("fault simulation")
     el("#matrix").click()
     el("#scanSplits").click()
     expect(el("#scanBands button")).to_have_count(3)
@@ -254,6 +269,29 @@ def scan_and_trace(page: Page, url: str, tmp: Path) -> None:
     el("#wholeScan").click()
     expect(el("#badge")).to_contain_text("Missing call")
     expect(el("#current")).to_have_text("01")
+
+
+def export_demo(page: Page, url: str, tmp: Path) -> None:
+    page.goto(url)
+    el = page.locator
+    el("#export").click()
+    with page.expect_download() as dl:
+        el("#exportHtml").click()
+    saved = tmp / "demo.html"
+    dl.value.save_as(saved)
+    page.goto(saved.as_uri())
+    expect(el("#badge")).to_have_text("Known failure demo")
+    expect(el(".case-item")).to_have_count(1)
+    for width in (320, 653, 961, 1440):
+        page.set_viewport_size({"width": width, "height": 770})
+        el("#diagnosis").scroll_into_view_if_needed()
+        expect(el(".demo-context")).to_be_in_viewport(ratio=1)
+        expect(el(".diag-title")).to_contain_text("Missing tool call #1 · Chicago")
+        assert el(".demo-context, .demo-result, .diag-copy, #badge, .case-text small").evaluate_all(
+            "(els) => els.every(e => e.scrollWidth <= e.clientWidth + 1)"
+        ), width
+    el(".original-call").click()
+    expect(el("mark")).to_contain_text("Chicago")
 
 
 def long_trace(page: Page, tmp: Path) -> None:
@@ -298,6 +336,7 @@ def check_archive(page: Page, tmp: Path) -> None:
     page.on("request", lambda req: requests.append(req.url) if req.url.startswith("http") else None)
     page.goto(files.as_uri())
     expect(page.locator(".case-item")).to_have_count(len(results) + 1)
+    expect(page.locator(".demo-tag")).to_have_count(sum(not result.ok for result in results))
     page.locator("#search").fill("onerror")
     page.locator(".case-item").click()
     expect(page.locator("#name")).to_have_text(malicious)
@@ -309,6 +348,10 @@ def check_archive(page: Page, tmp: Path) -> None:
     page.locator("#scanResults").click()
     page.locator("#replaySplit").click()
     expect(page.locator("#badge")).to_contain_text("Passed")
+    expect(page.locator(".demo-context")).to_have_count(0)
+    page.locator("#scanResults").click()
+    page.locator("#wholeScan").click()
+    expect(page.locator(".demo-context")).to_contain_text("fault simulation")
     page.locator('[data-entry="run-0"]').click()
     for width in (1440, 1280, 1000, 820, 390, 360):
         page.set_viewport_size({"width": width, "height": 850})
@@ -339,6 +382,7 @@ def main() -> None:
                 url = f"http://127.0.0.1:{server.server_port}/"
                 exercise(page, url, Path(folder))
                 scan_and_trace(page, url, Path(folder))
+                export_demo(page, url, Path(folder))
                 long_trace(page, Path(folder))
                 check_archive(page, Path(folder))
                 browser.close()

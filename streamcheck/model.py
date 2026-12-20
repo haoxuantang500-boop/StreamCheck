@@ -244,6 +244,8 @@ class Case:
     source: Obj = field(default_factory=dict)
     recording: Obj | None = None
     reproduction: Obj = field(default_factory=dict)
+    # In-memory origin for the UI. Imported case files cannot set this field.
+    _example_id: str | None = field(default=None, repr=False, compare=False, kw_only=True)
 
     def __post_init__(self) -> None:
         if not isinstance(self.data, bytes) or not 0 < len(self.data) <= MAX_INPUT:

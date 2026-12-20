@@ -8,11 +8,13 @@ A model emits two weather calls, one for London and one for Chicago. The client 
 
 [Download the offline demo](https://github.com/haoxuantang500-boop/StreamCheck/releases/latest/download/StreamCheck-report.html) · [Explore the experiments](docs/experiments.md) · [Connect a parser](integrations/README.md)
 
-![StreamCheck highlighting the missing Chicago weather call at the end of a 25-chunk SGLang recording](docs/overview.png)
+![StreamCheck confirms a known failure in a demo recording. The Chicago weather call is missing when the SGLang stream ends at chunk 25.](docs/overview.png)
 
 ## Quick start
 
-Open the downloaded HTML file in a browser to explore the cases. The red badges mark failures the library deliberately reproduces. To import your own data or run new experiments, start the local app with **Python 3.10+**. The core uses only the standard library. You can work offline without a GPU, model weights or API keys.
+Open the downloaded HTML file in a browser. The first case has a blue **Known failure demo** badge. The green **Demo · Known failure reproduced** message confirms that StreamCheck detected the expected issue. The red **Missing** label shows which call the recorded parser lost.
+
+To import your own data or run new experiments, start the local app with **Python 3.10+**. The core uses only the standard library. You can work offline without a GPU, model weights or API keys.
 
 ```bash
 git clone https://github.com/haoxuantang500-boop/StreamCheck.git
@@ -34,7 +36,7 @@ On macOS, you can also double-click **Launch StreamCheck.command** in the extrac
 
 ## Check a capture
 
-Use **Import** to paste or drop raw model output, an SSE body, NDJSON or a `.case.json` file. Supply an independent non-streaming response when available. **Export** saves the case, JSON diagnostics or a self-contained HTML report.
+Use **Import** to paste or drop raw model output, an SSE body, NDJSON or a `.case.json` file. Supply an independent non-streaming response when available. **Export** saves the case, JSON diagnostics or a self-contained HTML report. HTML reports preserve the demo label for bundled examples. Imported files always show their own results without a demo label.
 
 The CLI accepts files, `-` for standard input and directories of `*.case.json` files. Try it first with the bundled cases.
 

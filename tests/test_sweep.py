@@ -184,6 +184,19 @@ def test_cli_reports_field_origins_without_echoing_the_capture():
     assert report["results"][0]["findings"][0]["argument_source"]["total_ranges"] == 3
 
 
+def test_cli_demo_label_does_not_spread_to_user_files_or_modified_runs(tmp_path):
+    dest = tmp_path / "report.html"
+    source = tmp_path / "mine.case.json"
+    source.write_text(compact(example("chat-missing").as_dict()), encoding="utf-8")
+    args = ["check", "--example", "chat-missing", "--html", str(dest)]
+    assert main([*args, str(source)]) == 1
+    built_in, imported = archive(dest.read_text(encoding="utf-8"))["entries"]
+    assert built_in["report"] == imported["report"]
+    assert built_in["demo"] == "fixture" and "demo" not in imported
+    assert main([*args, "-s", "bytes:1"]) == 1
+    assert "demo" not in archive(dest.read_text(encoding="utf-8"))["entries"][0]
+
+
 def test_one_entry_per_input_with_standalone_split_scans():
     a = list(scan(Case(b"[]"), trace=True))
     b = list(scan(Case(b"[] "), trace=True))

@@ -143,13 +143,41 @@
   const r = () => data.selected.report;
   const c = () => data.selected.case;
   const isWire = () => ["sse", "ndjson"].includes(r().format);
+  // Only bundled replays carry this marker. Imported files supply their own
+  // names, sources and saved diagnoses, none of which make them a demo.
+  const isDemo = (entry) => !entry.local && !entry.report.ok && !!entry.demo;
+  const demoLabel = "Known failure demo";
+  function demoResult(entry) {
+    const source =
+      entry.demo === "recorded"
+        ? "this " + entry.report.engine.split(" · ")[0] + " recording"
+        : entry.demo === "simulation"
+          ? "this fault simulation"
+          : "this synthetic example";
+    const issue =
+      {
+        MISSING_CALL: "the missing tool call",
+        INVALID_ARGUMENTS: "invalid argument JSON",
+        MISSING_ARGUMENTS: "the missing arguments",
+        POSSIBLE_MERGE: "a possible call merge",
+        MERGED_CALL: "the merged calls",
+        ARGUMENT_TYPE: "the argument type changes",
+        ARGUMENT_VALUE: "the incorrect argument value",
+        ITEM_MISMATCH: "the changed call ID",
+      }[entry.report.findings[0].code] || "the expected issue";
+    return "StreamCheck detected " + issue + " in " + source + ".";
+  }
   const category = (e) =>
     e.local ? "local" : e.case.recording ? "recorded" : e.case.parser !== "native" ? "simulation" : "fixture";
-  const sourceLabel = (e) =>
-    e.case.recording
-      ? e.report.engine.split(" · ")[0]
-      : (names[e.report.protocol] || e.report.format) +
-        (["sse", "ndjson"].includes(e.report.format) ? " · " + e.report.format.toUpperCase() : " · JSON");
+  function sourceLabel(e) {
+    if (e.case.recording) return e.report.engine.split(" · ")[0];
+    const label = names[e.report.protocol] || e.report.format;
+    if (isDemo(e)) return label;
+    return (
+      label +
+      (["sse", "ndjson"].includes(e.report.format) ? " · " + e.report.format.toUpperCase() : " · JSON")
+    );
+  }
   const countLabel = (n, unit) => n + " " + unit + (Number(n) === 1 ? "" : "s");
   const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
   $("searchKey").textContent = searchKey;
@@ -215,6 +243,7 @@
         e.report.format,
         e.report.version,
         e.case.notes,
+        isDemo(e) ? demoLabel : "",
         e.id,
         ...e.report.findings.map((f) => f.code),
       ]
@@ -226,7 +255,7 @@
     const failed = matches.filter((e) => !e.report.ok).length;
     const filters = [
       ["all", "All", matches.length],
-      ["failed", "Failed", failed],
+      ["failed", "Issues", failed],
       ["pass", "Passed", matches.length - failed],
     ];
     $("filters").innerHTML = filters
@@ -266,6 +295,7 @@
         grouped += items
           .map((e) => {
             const active = data.selected === e;
+            const demo = isDemo(e);
             const glyph = { recorded: "stack", local: "file", simulation: "flask", fixture: "braces" }[cat];
             return (
               '<button data-entry="' +
@@ -278,12 +308,14 @@
               ico(glyph) +
               '<span class="case-text"><strong>' +
               esc(e.case.name) +
-              "</strong><small>" +
+              '</strong><small><span class="case-source">' +
               esc(sourceLabel(e)) +
+              "</span>" +
+              (demo ? '<span class="demo-tag">Demo</span>' : "") +
               '</small></span><span title="' +
-              (e.report.ok ? "Passed" : "Failed") +
+              (demo ? demoLabel : e.report.ok ? "Passed" : "Failed") +
               '" class="status-dot ' +
-              (e.report.ok ? "" : "failed") +
+              (demo ? "demo" : e.report.ok ? "" : "failed") +
               '"></span></button>'
             );
           })
@@ -296,12 +328,14 @@
   function updateTitle() {
     const report = r(),
       entry = data.selected;
-    document.title = report.name + " · StreamCheck";
+    const demo = isDemo(entry);
+    document.title = (demo ? "Demo · " : "") + report.name + " · StreamCheck";
     $("name").textContent = report.name;
     const first = report.findings[0];
-    $("badge").className = "badge" + (report.ok ? "" : " failed");
-    $("badge").innerHTML =
-      ico(report.ok ? "check" : "alert") + (report.ok ? "Passed" : reasons[first.code] || "Issue found");
+    $("badge").className = "badge" + (demo ? " demo" : report.ok ? "" : " failed");
+    $("badge").innerHTML = demo
+      ? ico("reset") + demoLabel
+      : ico(report.ok ? "check" : "alert") + (report.ok ? "Passed" : reasons[first.code] || "Issue found");
     const sep = '<span class="sep"></span>';
     let parts = [];
     if (c().recording) {
@@ -893,7 +927,7 @@
         "</p></div></div>"
       );
     }
-    return (
+    const cards =
       issues
         .map((f) => {
           let title = f.message,
@@ -977,7 +1011,17 @@
         .join("") +
       (report.issues > report.findings.length
         ? '<p class="hint">Showing the first ' + report.findings.length + " findings.</p>"
-        : "")
+        : "");
+    if (!isDemo(data.selected)) return cards;
+    return (
+      '<section class="demo-result" aria-label="Known failure demo">' +
+      '<div class="demo-context">' +
+      ico("check") +
+      "<strong>Demo · Known failure reproduced</strong><span>" +
+      esc(demoResult(data.selected)) +
+      "</span></div>" +
+      cards +
+      "</section>"
     );
   }
   function showFrame() {
@@ -1739,7 +1783,8 @@
   function help() {
     modal(
       "User guide",
-      "<h3>Read the timeline</h3><p>Pick a case. Bar height shows relative chunk size. Teal marks tool output and red marks a finding. Long inputs group neighboring chunks. Click, drag or use the arrow keys to inspect one chunk.</p>" +
+      "<h3>Known failure demos</h3><p>These examples replay a known problem. Red marks show what went wrong in the sample. A check mark above the findings confirms that StreamCheck reproduced the issue. Imported captures get their own diagnostics.</p>" +
+        "<h3>Read the timeline</h3><p>Pick a case. Bar height shows relative chunk size. Teal marks tool output and red marks a finding. Long inputs group neighboring chunks. Click, drag or use the arrow keys to inspect one chunk.</p>" +
         "<h3>Track a missing call</h3><p>StreamCheck pairs calls by choice and tool index. Expand a row to compare names, IDs and arguments. A missing call may only become certain at the end of the stream. The marker shows when the loss became observable.</p>" +
         "<h3>Trace an argument</h3><p>Use <b>Trace value</b> on a field difference to highlight its raw bytes. Amber bars mark the contributing chunks. Step between fragments to inspect an interleaved call. A missing field points to its parent’s closing delimiter. For malformed JSON the marker shows the decoder position or the last character received.</p>" +
         "<h3>Find sensitive boundaries</h3><p>Open <b>Test chunking</b> and select <b>Scan all byte splits</b> for inputs of 2–1,024 bytes. The scan compares every two-chunk partition with a one-chunk control. Select any interval or move the slider to replay a split. Saved scans open directly from the <b>Split scan</b> button.</p>" +
@@ -1762,6 +1807,7 @@
     const list = entries
       .map((item, i) => {
         const row = item.report;
+        const demo = isDemo(item);
         const title = esc(row.engine) + " " + esc(row.version);
         const code = row.findings.map((f) => f.code).join(" · ");
         return (
@@ -1780,10 +1826,10 @@
           " calls</small>" +
           (code ? "<code>" + esc(code) + "</code>" : "") +
           '</span><span class="status ' +
-          (row.ok ? "" : "failed") +
+          (demo ? "demo" : row.ok ? "" : "failed") +
           '">' +
-          ico(row.ok ? "check" : "fail") +
-          (row.ok ? "Passed" : "Failed") +
+          ico(demo ? "reset" : row.ok ? "check" : "fail") +
+          (demo ? "Failure demo" : row.ok ? "Passed" : "Failed") +
           "</span>" +
           ico("right") +
           "</button>"
@@ -1960,7 +2006,12 @@
     });
     on("exportCase", () => exportJson(c(), ".case.json"));
     on("exportJson", () => exportJson(r(), ".report.json"));
-    on("exportHtml", () => task(async () => download(await post("html", c()), ".html")));
+    on("exportHtml", () =>
+      task(async () => {
+        const ref = isDemo(data.selected) ? { exampleId: data.selected.id } : {};
+        download(await post("html", c(), ref), ".html");
+      }),
+    );
     document.addEventListener("keydown", (e) => {
       if ($("dialog").open) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {

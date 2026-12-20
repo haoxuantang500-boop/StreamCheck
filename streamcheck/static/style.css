@@ -9,6 +9,8 @@
   --wash: #e9f7f4;
   --red: #ca4045;
   --red-bg: #fff1f0;
+  --demo: #315e9b;
+  --demo-bg: #e7f0fd;
   --sidebar: 258px;
   --header: 68px;
   --shadow: 0 1px 2px #1a293509, 0 3px 8px #14253503;
@@ -421,9 +423,14 @@ kbd {
   font-weight: 620;
 }
 .case-text small {
+  display: flex;
   margin-top: 3px;
   font-size: 11px;
   color: #788798;
+}
+.case-source {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .case-item.active small {
   color: #41847d;
@@ -446,6 +453,19 @@ kbd {
 }
 .status-dot.failed {
   background: #e56866;
+}
+.status-dot.demo {
+  background: #739ad4;
+}
+.demo-tag {
+  flex: none;
+  color: var(--demo);
+  font-weight: 550;
+}
+.demo-tag::before {
+  content: "·";
+  margin-inline: 5px;
+  color: #8595ab;
 }
 main {
   min-width: 0;
@@ -545,6 +565,14 @@ h1 {
 .badge.failed {
   color: #c23b40;
   background: #ffe8e7;
+}
+.badge.demo,
+.status.demo {
+  color: var(--demo);
+}
+.badge.demo {
+  background: var(--demo-bg);
+  font-weight: 600;
 }
 .actions {
   gap: 10px;
@@ -1139,6 +1167,44 @@ mark {
   gap: 11px;
   margin-top: 17px;
 }
+.demo-result {
+  min-width: 0;
+  border: 1px solid #c5e2db;
+  border-radius: 12px;
+  background: white;
+}
+.demo-context {
+  display: flex;
+  align-items: center;
+  gap: 7px 13px;
+  padding: 11px 21px;
+  background: #edf9f5;
+  color: var(--deep);
+  font-size: 13px;
+  border-radius: 11px 11px 0 0;
+  border-bottom: 1px solid #d4ebe5;
+}
+.demo-context .ico {
+  width: 19px;
+  height: 19px;
+}
+.demo-context strong {
+  font-weight: 620;
+}
+.demo-context span {
+  color: #38645d;
+}
+.demo-result .diagnosis {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+.demo-result .diagnosis + .diagnosis {
+  border-top: 1px solid var(--light);
+}
+.demo-result .diag-copy p {
+  color: #536375;
+}
 .diagnosis {
   display: flex;
   gap: 13px;
@@ -1700,6 +1766,19 @@ textarea.field {
   #diagnosis {
     margin-top: 13px;
   }
+  .demo-context {
+    display: grid;
+    grid-template-columns: 19px 1fr;
+    font-size: 12px;
+    padding: 10px 13px;
+    gap: 2px 8px;
+  }
+  .demo-context strong {
+    font-size: 13px;
+  }
+  .demo-context span {
+    grid-column: 2;
+  }
   .diagnosis {
     padding: 13px;
     gap: 8px;
@@ -1741,6 +1820,14 @@ textarea.field {
   }
 }
 @media (max-width: 540px) {
+  .diagnosis {
+    display: grid;
+    grid-template-columns: 19px minmax(0, 1fr);
+  }
+  .diag-jump {
+    grid-column: 2;
+    justify-self: start;
+  }
   .matrix button {
     grid-template-columns: auto 1fr auto;
     gap: 1px 12px;
