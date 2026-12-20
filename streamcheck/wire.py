@@ -51,10 +51,20 @@ def frames(case: Case, out: Inspector, kind: str) -> Iterator[tuple[int, str, st
             elif field == "event":
                 event = value
             elif not terminated and not data:
-                out.fail("INCOMPLETE_FRAME", "framing", end, "SSE 字段在行中间中断")
+                out.fail(
+                    "INCOMPLETE_FRAME",
+                    "framing",
+                    end,
+                    "The stream ended in the middle of an SSE field",
+                )
     if data:
         # WHATWG EventSource does not dispatch a pending event on EOF.
-        out.fail("INCOMPLETE_FRAME", "framing", out.eof, "SSE 最后一帧缺少空行，未派发")
+        out.fail(
+            "INCOMPLETE_FRAME",
+            "framing",
+            out.eof,
+            "The final SSE frame lacks a blank line and was never dispatched",
+        )
 
 
 class Wire:
@@ -81,7 +91,12 @@ class Wire:
         if identity is not None:
             string(identity, "response id")
             if self.response_id is not None and self.response_id != identity:
-                self.out.fail("RESPONSE_ID_CHANGED", "protocol", end, "同一条流中出现不同响应 ID")
+                self.out.fail(
+                    "RESPONSE_ID_CHANGED",
+                    "protocol",
+                    end,
+                    "The response ID changed within the stream",
+                )
             self.response_id = identity
 
     def _chat(self, end: int, data: Obj) -> None:
@@ -111,7 +126,7 @@ class Wire:
                         "MISSING_INDEX",
                         "protocol",
                         end,
-                        "工具增量缺少 index，无法安全归并",
+                        "Tool call delta has no index. Cannot assign it to a call.",
                         choice=choice,
                     )
                     continue
@@ -131,7 +146,11 @@ class Wire:
                 self.out.event(end, "finish", string(reason, "finish_reason"), choice=choice)
                 if reason in ("length", "content_filter", "error"):
                     self.out.fail(
-                        "EARLY_FINISH", "protocol", end, f"响应提前结束 · {reason}", choice=choice
+                        "EARLY_FINISH",
+                        "protocol",
+                        end,
+                        f"Response ended early · {reason}",
+                        choice=choice,
                     )
                 if reason in ("tool_calls", "function_call") and not any(
                     k[0] == choice for k in self.out.slots
@@ -140,7 +159,7 @@ class Wire:
                         "NO_TOOL_DELTAS",
                         "protocol",
                         end,
-                        "结束原因指向工具调用，但此前没有收到调用",
+                        "The finish reason indicates tool calls, but none arrived",
                         choice=choice,
                     )
 
@@ -165,13 +184,16 @@ class Wire:
                 slot.count += 1
                 self.out.dropped[(0, item["index"])] = end
                 self.out.event(
-                    end, "drop", "故障模拟 · 将新调用参数合入首个调用", index=item["index"]
+                    end,
+                    "drop",
+                    "Simulation appended arguments to the first call",
+                    index=item["index"],
                 )
                 self.out.fail(
                     "MERGED_CALL",
                     "assembly",
                     end,
-                    "模拟聚合器把多个调用合并至同一位置",
+                    "The simulated aggregator merged separate calls into one",
                     choice=0,
                     index=first[1],
                 )
@@ -181,7 +203,9 @@ class Wire:
             self.done = True
             self.out.event(end, "finish", "done")
             if data.get("done_reason") == "length":
-                self.out.fail("EARLY_FINISH", "protocol", end, "输出达到长度限制")
+                self.out.fail(
+                    "EARLY_FINISH", "protocol", end, "The output reached its length limit"
+                )
 
     def _anthropic(self, end: int, data: Obj, event: str) -> None:
         self._select("anthropic", end)
@@ -192,7 +216,7 @@ class Wire:
         if event == "message_delta":
             reason = obj(data.get("delta", {}), "delta").get("stop_reason")
             if reason in ("max_tokens", "model_context_window_exceeded"):
-                self.out.fail("EARLY_FINISH", "protocol", end, f"响应提前结束 · {reason}")
+                self.out.fail("EARLY_FINISH", "protocol", end, f"Response ended early · {reason}")
             return
         if event in ("message_start", "ping"):
             return
@@ -246,7 +270,12 @@ class Wire:
         self.snapshots[idx] = args
         if slot is None:
             self.out.fail(
-                "MISSING_CALL", "protocol", end, "完成事件含有未收到的调用", choice=0, index=idx
+                "MISSING_CALL",
+                "protocol",
+                end,
+                "The completion event includes a call missing from the stream",
+                choice=0,
+                index=idx,
             )
             return
         raw = "".join(slot.args)
@@ -259,7 +288,7 @@ class Wire:
                 "SNAPSHOT_MISMATCH",
                 "protocol",
                 end,
-                "完成事件与已接收的参数增量不一致",
+                "The completion snapshot differs from the argument deltas",
                 choice=0,
                 index=idx,
                 expected=args[:180],
@@ -279,7 +308,7 @@ class Wire:
             response = obj(data.get("response", {}), "response")
             self._select("openai-responses", end, response.get("id"))
             if event != "response.completed":
-                self.out.fail("EARLY_FINISH", "protocol", end, f"响应提前结束 · {event}")
+                self.out.fail("EARLY_FINISH", "protocol", end, f"Response ended early · {event}")
             if "output" in response:
                 self.final_output = array(response["output"], "output")
                 for idx, raw in enumerate(self.final_output):
@@ -319,7 +348,7 @@ class Wire:
                         "ITEM_MISMATCH",
                         "protocol",
                         end,
-                        "完成事件的调用名称或 ID 发生变化",
+                        "The call name or ID changed in the completion event",
                         choice=0,
                         index=idx,
                     )
@@ -334,7 +363,7 @@ class Wire:
                     "ITEM_MISMATCH",
                     "protocol",
                     end,
-                    "参数增量属于另一个输出项",
+                    "The argument delta belongs to a different output item",
                     choice=0,
                     index=idx,
                 )
@@ -352,12 +381,19 @@ class Wire:
             if self.out.protocol not in ("", "openai-chat", "openai-responses"):
                 raise ValueError("unexpected [DONE]")
             if self.out.protocol == "openai-responses" and not self.done:
-                self.out.fail("MISSING_TERMINATOR", "protocol", end, "Responses 流缺少响应完成事件")
+                self.out.fail(
+                    "MISSING_TERMINATOR",
+                    "protocol",
+                    end,
+                    "The Responses stream has no completion event",
+                )
             self.done = True
             self.out.event(end, "finish", "[DONE]")
             return
         if self.done:
-            self.out.fail("AFTER_DONE", "protocol", end, "结束标志之后仍收到数据")
+            self.out.fail(
+                "AFTER_DONE", "protocol", end, "Received data after the stream terminator"
+            )
             return
         data = obj(loads(payload), "event")
         self.seen += 1
@@ -369,7 +405,7 @@ class Wire:
                 "PROVIDER_ERROR",
                 "protocol",
                 end,
-                f"服务端返回错误 · {compact(data.get('error'))[:240]}",
+                f"Server error · {compact(data.get('error'))[:240]}",
             )
         elif "choices" in data:
             self._chat(end, data)
@@ -387,13 +423,15 @@ class Wire:
             try:
                 self._frame(end, event, payload)
             except (ValueError, RecursionError) as exc:
-                self.out.fail("INVALID_FRAME", "framing", end, f"事件无法解析 · {exc}")
+                self.out.fail("INVALID_FRAME", "framing", end, f"Cannot parse event · {exc}")
             if len(self.blocks) + len(self.snapshots) > MAX_CALLS * 2:
                 raise ValueError("too many content blocks")
         if not self.seen:
-            self.out.fail("EMPTY_STREAM", "framing", self.out.eof, "没有可解析的事件")
+            self.out.fail("EMPTY_STREAM", "framing", self.out.eof, "No events could be parsed")
         if self.blocks:
-            self.out.fail("UNCLOSED_BLOCK", "protocol", self.out.eof, "存在未结束的内容块")
+            self.out.fail(
+                "UNCLOSED_BLOCK", "protocol", self.out.eof, "A content block is still open"
+            )
         # Chat Completions indices enumerate calls within each choice.
         # Wait for EOF so that out-of-order starts do not trigger false alarms.
         if self.out.protocol == "openai-chat":
@@ -405,7 +443,7 @@ class Wire:
                         "INDEX_GAP",
                         "protocol",
                         self.out.eof,
-                        f"工具索引不连续 · 预期 #{want}，收到 #{index}",
+                        f"Gap in tool call indices · expected #{want}, received #{index}",
                         choice=choice,
                         index=index,
                     )
@@ -414,5 +452,8 @@ class Wire:
             self.done = True
         if not self.done:
             self.out.fail(
-                "MISSING_TERMINATOR", "protocol", self.out.eof, "未收到协议结束标志，流可能被截断"
+                "MISSING_TERMINATOR",
+                "protocol",
+                self.out.eof,
+                "Missing stream terminator. The response may be truncated.",
             )

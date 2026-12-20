@@ -1,10 +1,10 @@
-# StreamCheck 0.1.0 本地验收
+# StreamCheck 0.2.0 validation
 
-验收日期为 2026 年 12 月 20 日，环境为 macOS arm64。下列结果来自本机运行。GitHub Actions 工作流已通过 actionlint 1.7.12 检查。各次提交在 Ubuntu 上的运行结果和报告见 [GitHub Actions 记录](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml)。
+These results were measured on macOS arm64 on December 20, 2026. The [GitHub Actions history](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml) has separate Ubuntu results and downloadable reports for each run.
 
-## 从源码复验
+## Verify the bundled cases
 
-在项目根目录使用 Python 3.10 或更高版本执行。以下命令不需要安装依赖。
+Run from the repository root with Python 3.10 or later. The commands in this section require only the standard library.
 
 ```bash
 python3 -m streamcheck corpus --quiet
@@ -15,18 +15,26 @@ python3 -m streamcheck check --example chat-parallel --example claude-unicode \
   --example hermes-tags --example ollama-indexless --matrix --require-baseline --quiet
 ```
 
-| 检查 | 本地结果 |
+| Check | Observed result |
 | --- | --- |
-| 主案例 | 15/15 诊断符合预期，6 个无异常，9 个稳定复现预设或实测故障 |
-| SDK 版本对照 | `RESOLVED`，相同输入下从 1 条恢复为 2 条调用 |
-| 缩减后的复现文件 | 重放签名符合预期，自动生成的单元测试通过 |
-| 4 个正常输入 × 6 种传输策略 | 24/24 通过，均提供独立比较依据 |
+| Case library | 16/16 matched the expected diagnoses. Six had no findings and ten reproduced known faults. |
+| SDK comparison | `RESOLVED`. The same input produced one call under Semantic Kernel 1.45.0 and two under 1.46.0. |
+| Minimized reproduction | The diagnosis matched the saved signature and the generated unit test passed. |
+| Four valid inputs across six strategies | 24/24 passed with a baseline. |
 
-## 开发与实验验证
+The `replay` command prints `FAIL` for the saved xLAM parser result and `Verified diagnoses: 1/1` for the regression check. Its exit code is zero because the expected failure was reproduced.
 
-- Python 3.10.20、3.11.15、3.12.13、3.13.13、3.14.6 分别运行同一套 pytest 测试，每个环境 169 项通过。Python 核心包行覆盖率 93.89%，统计范围不含前端和可选的外部适配器。
-- Chrome 无头浏览器覆盖导入、播放、切点缩减、版本对照、数值类型、报告导出和本地文件重开。在 360 至 1440 像素的六种视口下检查页面宽度。单文件报告回放期间未发出 HTTP 请求。
-- 用隔离解析器或实装 SDK 重新采集 6 个主案例，增量和诊断均与保存的记录一致。vLLM xLAM 的 114 次分块实验重新生成的 JSON 文件与内置文件逐字节相同。
-- 采集过程使用已保存的文本或构造的事件，未启动模型推理服务，也未验证 GPU、模型分词或线上网络条件。
+## Developer checks
 
-安装开发依赖、运行完整测试与浏览器测试请参阅 [README](../README.md)。复验上游解析器请参阅 [实验环境](../integrations/README.md) 和 [实测记录](experiments.md)。
+| Check | Observed result |
+| --- | --- |
+| Python versions | 176 tests passed on each of 3.10.20, 3.11.15, 3.12.13, 3.13.13 and 3.14.6. |
+| Line coverage | 93.91% for the `streamcheck` Python package. Browser assets and optional external adapters are outside this measurement. |
+| Browser | Headless Chrome exercised import, playback, boundary reduction, version comparisons, numeric precision, report export and reopening from disk. The offline report made zero HTTP requests during replay. |
+| Layout | The browser test checked the workspace at six widths from 360 to 1,440 pixels and the chunk strategy table at four widths from 320 to 1,440 pixels. |
+| Workflow and static checks | actionlint 1.7.12, Ruff, mypy and the JavaScript syntax check passed. |
+| Upstream code | All seven fresh parser and SDK recordings matched the saved output and diagnostic signatures. The 114-run xLAM experiment reproduced the bundled JSON byte for byte. |
+
+These checks use saved text and constructed events. They cover parsing and aggregation, without running model inference or measuring GPU behavior, tokenizer output or live network conditions.
+
+See the [development instructions](../README.md#development), [integration guide](../integrations/README.md) and [experimental results](experiments.md) to repeat the checks.

@@ -14,7 +14,7 @@ def test_real_version_change_and_inference():
     new = analyze(example("kernel-146"))
     assert old.version == "1.45.0" and new.version == "1.46.0"
     assert len(old.out.calls) == 1 and len(new.out.calls) == 2
-    assert old.out.calls[0]["arguments"] == {"city": "巴黎", "zone": "Asia/Tokyo"}
+    assert old.out.calls[0]["arguments"] == {"city": "Paris", "zone": "Asia/Tokyo"}
     assert old.signature[0][0] == "POSSIBLE_MERGE"
     lost = old.out.findings[-1]
     assert b"get_time" in old.case.data[lost["source_start"] : lost["source_end"]]
@@ -77,11 +77,18 @@ def test_possible_merge_requires_disjoint_unique_evidence():
     assert "POSSIBLE_MERGE" not in codes(a, [a, b])
 
 
-def test_source_location_matches_missing_object():
-    r = analyze(example("sglang-weather"))
+@pytest.mark.parametrize(
+    ("case_id", "city", "span"),
+    [("sglang-parallel", "Chicago", (67, 120)), ("sglang-weather", "上海", (72, 128))],
+)
+def test_source_location_matches_missing_object(case_id, city, span):
+    r = analyze(example(case_id))
+    assert r.signature == (("MISSING_CALL", 0, 1, None),)
     f = r.out.findings[0]
+    assert (f["source_chunk"], f["chunk"], f["evidence"]) == (24, 25, "eof")
+    assert (f["source_start"], f["source_end"]) == span
     missing = json.loads(r.case.data[f["source_start"] : f["source_end"]])
-    assert missing == {"name": "get_weather", "arguments": {"city": "上海"}}
+    assert missing == {"name": "get_weather", "arguments": {"city": city}}
 
 
 def test_out_of_order_calls_do_not_trigger_gap():

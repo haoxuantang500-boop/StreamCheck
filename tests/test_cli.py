@@ -136,8 +136,8 @@ def test_cli_sweep_and_examples(tmp_path):
     assert main(["check", str(tmp_path), "--quiet"]) == 1
     proc = cli("check", "--example", "single-callback", "--sweep", "--json", "-")
     sweep = json.loads(proc.stdout)
-    assert proc.returncode == 1 and sweep["total"] == 129
-    assert 0 < sweep["failed"] < 129
+    assert proc.returncode == 1 and sweep["total"] == len(example("single-callback").data)
+    assert 0 < sweep["failed"] < sweep["total"]
     assert main(["check", "--example", "sglang-weather", "--matrix", "--parser", "native"]) == 0
 
 
@@ -154,7 +154,8 @@ def test_record_and_replay_and_tamper(tmp_path):
 
 def test_repro_generates_runnable_unittest(tmp_path):
     proc = cli("check", "--example", "single-callback", "--minimize", "--repro", tmp_path)
-    assert proc.returncode == 1 and "5 → 1 chunks" in proc.stderr
+    assert proc.returncode == 1 and "5 → 1 chunk, 1 trial" in proc.stderr
+    assert "1 run · 0 passed · 1 with findings" in proc.stdout
     case = next(tmp_path.glob("*.case.json"))
     assert Case.read(case).cuts == []
     assert cli("replay", case).returncode == 0

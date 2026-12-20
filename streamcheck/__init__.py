@@ -1,6 +1,6 @@
 """StreamCheck — replay, inspect and reproduce streaming tool-call failures."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .adapter import Adapter
 from .chunks import Plan

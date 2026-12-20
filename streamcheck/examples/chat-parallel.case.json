@@ -1,10 +1,10 @@
 {
   "schema": "streamcheck/1",
-  "name": "交错的并行增量",
+  "name": "Interleaved calls",
   "format": "sse",
   "parser": "native",
   "strategy": "bytes:17",
-  "input": ": keep-alive\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_A\",\"type\":\"function\",\"function\":{\"name\":\"get_\",\"arguments\":\"{\"}},{\"index\":1,\"id\":\"call_B\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"上\"}},{\"index\":0,\"function\":{\"name\":\"weather\",\"arguments\":\"\\\"city\\\":\\\"北\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"京\\\"}\"}},{\"index\":1,\"function\":{\"arguments\":\"海\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+  "input": ": keep-alive\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_A\",\"type\":\"function\",\"function\":{\"name\":\"get_\",\"arguments\":\"{\"}},{\"index\":1,\"id\":\"call_B\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"Chi\"}},{\"index\":0,\"function\":{\"name\":\"weather\",\"arguments\":\"\\\"city\\\":\\\"Lon\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"don\\\"}\"}},{\"index\":1,\"function\":{\"arguments\":\"cago\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
   "expected": [
     {
       "choice": 0,
@@ -12,7 +12,7 @@
       "id": null,
       "name": "get_weather",
       "arguments": {
-        "city": "北京"
+        "city": "London"
       }
     },
     {
@@ -21,11 +21,11 @@
       "id": null,
       "name": "get_weather",
       "arguments": {
-        "city": "上海"
+        "city": "Chicago"
       }
     }
   ],
-  "notes": "两个调用交错返回，函数名也分段传入。按 choice 和 index 独立拼接，基准为两座城市。",
+  "notes": "Two calls arrive out of order and one function name spans multiple deltas. The choice and call indices keep London and Chicago separate.",
   "source": {
     "category": "fixture"
   }

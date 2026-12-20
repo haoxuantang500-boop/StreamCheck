@@ -1,0 +1,91 @@
+{
+  "schema": "streamcheck/1",
+  "name": "Parallel weather calls",
+  "format": "mistral",
+  "parser": "native",
+  "strategy": "full",
+  "input": "[TOOL_CALLS] [{\"name\":\"get_weather\",\"arguments\":{\"city\":\"London\"}},{\"name\":\"get_weather\",\"arguments\":{\"city\":\"Chicago\"}}]",
+  "cuts": [
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    65,
+    70,
+    75,
+    80,
+    85,
+    90,
+    95,
+    100,
+    105,
+    110,
+    115,
+    120
+  ],
+  "recording": {
+    "engine": "SGLang · MistralDetector",
+    "version": "937059aa24",
+    "batch": [
+      {
+        "name": "get_weather",
+        "arguments": "{\"city\": \"London\"}"
+      },
+      {
+        "name": "get_weather",
+        "arguments": "{\"city\": \"Chicago\"}"
+      }
+    ],
+    "deltas": [
+      {
+        "chunk": 7,
+        "index": 0,
+        "name": "get_weather",
+        "arguments": ""
+      },
+      {
+        "chunk": 13,
+        "index": 0,
+        "name": "",
+        "arguments": "{\"city\": \"Lon"
+      },
+      {
+        "chunk": 14,
+        "index": 0,
+        "name": "",
+        "arguments": "don\"}"
+      }
+    ],
+    "fingerprint": "9acf3c2821aba52b6311162f3e38d241807534474387d5d2f2293f3fc407c153"
+  },
+  "notes": "The isolated SGLang Mistral parser receives five characters per chunk. Its non-streaming path returns London and Chicago. Only London reaches the stream.",
+  "source": {
+    "category": "recorded",
+    "url": "https://github.com/sgl-project/sglang/issues/57813"
+  },
+  "reproduction": {
+    "streamcheck": "0.2.0",
+    "engine": "SGLang · MistralDetector",
+    "version": "937059aa24",
+    "strategy": "chars:5",
+    "signature": [
+      [
+        "MISSING_CALL",
+        0,
+        1,
+        null
+      ]
+    ],
+    "ignore_ids": false,
+    "require_baseline": false,
+    "sha256": "434acef5a5c22a4eb2993e0d927d357985c2e20b8ffd9f3f56fe24a914e20241"
+  }
+}

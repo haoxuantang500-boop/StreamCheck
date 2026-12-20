@@ -1,11 +1,11 @@
 {
   "schema": "streamcheck/1",
-  "name": "标签与嵌套参数",
+  "name": "Nested arguments",
   "format": "hermes",
   "parser": "native",
   "strategy": "chars:4",
-  "input": "先读取记录。<tool_call>{\"name\":\"search\",\"arguments\":{\"query\":\"literal </tool_call>\",\"filters\":[{\"city\":\"北京\"},\"😄\"]}}</tool_call>\n<tool_call>{\"name\":\"ping\",\"arguments\":{}}</tool_call>",
-  "notes": "区分字符串内的结束标签与实际结束标记。第二条调用带空参数对象。",
+  "input": "Reading the record. <tool_call>{\"name\":\"search\",\"arguments\":{\"query\":\"literal </tool_call>\",\"filters\":[{\"city\":\"London\"},\"😄\"]}}</tool_call>\n<tool_call>{\"name\":\"ping\",\"arguments\":{}}</tool_call>",
+  "notes": "A closing tag inside a quoted string is literal text. The second call takes an empty argument object.",
   "source": {
     "category": "fixture"
   }

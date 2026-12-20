@@ -1,6 +1,6 @@
 {
   "schema": "streamcheck/1",
-  "name": "单字符对照",
+  "name": "One character at a time",
   "format": "json",
   "parser": "native",
   "strategy": "full",
@@ -91,13 +91,13 @@
     ],
     "fingerprint": "5be2e4ba2d9e050165225c50cafb1b56681900cb4c40f7150cae319e91c746f5"
   },
-  "notes": "与截断案例使用相同版本和输入。每次传入 1 个字符，参数完整。",
+  "notes": "The same xLAM parser receives the same input one character at a time. The argument fragments now form a complete JSON object.",
   "source": {
     "category": "recorded",
     "url": "https://github.com/vllm-project/vllm/issues/73621"
   },
   "reproduction": {
-    "streamcheck": "0.1.0",
+    "streamcheck": "0.2.0",
     "engine": "vLLM · xLAMToolParser",
     "version": "v0.34.0",
     "strategy": "chars:1",

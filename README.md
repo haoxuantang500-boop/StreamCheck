@@ -1,40 +1,54 @@
 # StreamCheck
 
-**离线回放大模型的工具调用，找出丢失的调用、拼错的参数和触发故障的分块边界。**
+[![StreamCheck tests](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml)
 
-StreamCheck 可以读取原始模型文本、SSE 和 NDJSON。它把每条工具调用按选择分支与调用索引归并，与完整输入或独立基准对比，并把失败保存为可复验的案例。日常使用只需要 Python 3.10 或更高版本，无需 GPU、模型权重、密钥或网络。
+**Replay streaming LLM tool calls offline. Find missing calls, truncated arguments and the chunk boundaries that trigger them.**
 
-![并行天气查询的分块时间线、调用对比和缺失诊断](docs/overview.png)
+A model emits two weather calls, one for London and one for Chicago. The client receives only London. StreamCheck lets you step through the bytes, compare each call with the non-streaming result and save a failing case as a regression test.
 
-## 一分钟跑起来
+[Download the offline demo](https://github.com/haoxuantang500-boop/StreamCheck/releases/download/v0.2.0/StreamCheck-report.html) · [Explore the experiments](docs/experiments.md) · [Connect a parser](integrations/README.md)
 
-在 macOS 上双击项目里的 **启动 StreamCheck.command**。也可以在项目根目录运行以下命令。
+![StreamCheck highlighting the missing Chicago weather call at the end of a 25-chunk SGLang recording](docs/overview.png)
+
+## Quick start
+
+Open the downloaded HTML file in a browser to explore the recorded cases. To import your own data or change how the input is split, run the local app with **Python 3.10+**. The core uses only the standard library. You can work offline without a GPU, model weights or API keys.
 
 ```bash
+git clone https://github.com/haoxuantang500-boop/StreamCheck.git
+cd StreamCheck
 python3 -m streamcheck ui --open
 ```
 
-服务自动选择空闲端口，只监听本机。按 `Ctrl+C` 关闭。浏览器不会将输入写入案例库文件，刷新页面前请导出想保留的记录。若手边只有单文件 HTML 报告，双击即可回放其中的证据。
+On macOS, you can also double-click **Launch StreamCheck.command** in the extracted project. The server listens on a free loopback port. Press `Ctrl+C` to stop it. Export imported cases before refreshing the page.
 
-1. 打开 **并行天气查询**，检查非流式结果中的北京和上海。流式一侧只有北京。点击“查看原调用”可以高亮缺失的上海对象。
-2. 用空格播放或暂停，用左右方向键逐块移动。第 24 块时，输入中的第二个对象已经闭合。第 25 块是流结束的位置，此时才足以确认调用缺失。
-3. 打开 **工具参数截断 → 分块实测**。点击 16 和 1，观察相同的 57 字节输入如何产生损坏和完整的 JSON。切到“单个字节切点”可以查看最小分块复现。
-4. 打开 **调用误合并 · 1.45 → 查看对照**。两次运行的输入、切点和基准相同，可以检查不同版本的实际输出。
-5. 使用 **导入数据** 粘贴或拖入自己的记录。如果有单独保存的非流式响应，可同时提供。点击“导出”保存案例、诊断 JSON 或独立 HTML。
+### Trace a missing call
 
-## 检查自己的记录
+1. Open **Parallel weather calls**. Select **Show in source** to highlight the Chicago object. Its last byte arrives in chunk 24. The stream ends in chunk 25 without a matching call.
+2. Use the arrow keys to step through chunks or press Space to play and pause. **Events** shows which updates the parser emitted.
+3. Open **Truncated arguments** and select **Chunk experiment**. Compare widths 16 and 1 on the same 57-byte input. Then choose **Single splits** and select 48 to replay a two-chunk failure.
+4. Open **Merged calls · 1.45** and select **Compare runs** to inspect the same input under two Semantic Kernel releases.
 
-命令行接受原始文件、标准输入 `-`、`*.case.json` 和案例目录。目录只递归读取 `*.case.json`。安装到虚拟环境后可以用 `streamcheck` 替代 `python3 -m streamcheck`。
+## Check a capture
+
+Use **Import** to paste or drop raw model output, an SSE body, NDJSON or a `.case.json` file. Supply an independent non-streaming response when available. **Export** saves the case, JSON diagnostics or a self-contained HTML report.
+
+The CLI accepts files, `-` for standard input and directories of `*.case.json` files. Try it first with the bundled cases.
 
 ```bash
 python3 -m streamcheck examples
 python3 -m streamcheck check --example chat-parallel --matrix
-python3 -m streamcheck check --example sglang-weather --repro artifacts/repros
+python3 -m streamcheck check --example sglang-parallel --repro artifacts/repros
+```
+
+The third command exits with code **1**. The SGLang recording contains a missing call. The following commands verify that the saved diagnosis is reproducible.
+
+```bash
 python3 -m streamcheck replay artifacts/repros/*.case.json
 python3 -m unittest discover -s artifacts/repros
 ```
 
-上面的第三行应返回退出码 1，因为保存的实测记录确实丢了一次调用。后两行验证已知诊断能稳定复现。
+For a real capture, save the decoded response body as `response.sse` and the expected calls or non-streaming response as `nonstream.json`.
 
 ```bash
 python3 -m streamcheck check response.sse --expect nonstream.json \
@@ -43,43 +57,43 @@ python3 -m streamcheck check response.sse --expect nonstream.json \
   --junit artifacts/results.xml --repro artifacts/repros
 ```
 
-若两个响应来自独立请求且调用 ID 由服务随机生成，可加 `--ignore-ids`。该选项只放宽跨请求比较，仍会检查同一流内的 ID 冲突。请确认两次推理本应生成相同的工具调用，随机采样差异也可能导致比对失败。
+Use `--ignore-ids` when separate requests assign fresh call IDs. Conflicting IDs within one stream still produce findings. Check that the requests should produce the same calls, since sampling can change the result.
 
-| 子命令 | 用途 | 成功判据 |
-| --- | --- | --- |
-| `ui --open` | 本地回放工作台 | 服务启动，浏览器可访问 |
-| `examples --export DIR` | 列表或复制内置案例 | 复制完成且没有覆盖已有案例 |
-| `check` | 检查新输入，支持多策略 | 全部运行无异常 |
-| `replay` | 验证含复现元数据的文件 | 输入摘要和诊断签名可重现 |
-| `corpus` | 回归测试内置案例库 | 每个案例的诊断代码与预期一致 |
-| `diff A B` | 比较两份案例或两个内置 ID | 输入和基准可比，B 通过检查 |
-
-检查类命令使用退出码 **0** 表示通过，**1** 表示检测失败或诊断变化，**2** 表示输入、配置或适配器错误。加 `--json -` 可只向标准输出写 JSON。
-
-### 分块策略
-
-| 选项 | 语义 |
+| Command | What it checks |
 | --- | --- |
-| `-s full` | 所有输入作为一次流式回调，仍与非流式解析独立比较 |
-| `-s char`、`-s chars:8` | 每次 1 个或 8 个 Unicode 码点 |
-| `-s bytes:1` | 每次 1 字节，允许在 UTF-8 多字节字符中间断开 |
-| `-s random:17:42` | 每块 1 至 17 字节，随机种子为 42 |
-| `-s cuts:10,24` | 在已读 10 和 24 字节时分别切开 |
-| `--matrix` | 整段、1/2/8 字符、单字节和带种子的随机分块 |
-| `--sweep` | 整段和每一个单切点，限 1024 字节以内 |
-| `--repro DIR --minimize` | 保持输入字节和诊断签名，尝试删除多余切点 |
+| `ui --open` | Start the local browser app. |
+| `examples --export DIR` | Copy the bundled cases without overwriting existing files. |
+| `check` | Fail if any run has findings. |
+| `replay` | Verify the saved input digest and diagnostic signature. |
+| `corpus` | Verify that every bundled case matches its expected diagnostic codes, including known failures. |
+| `diff A B` | Compare two saved cases or example IDs. Succeed if the runs are comparable and B passes. |
 
-`-s` 可以重复传入。实测记录绑定原始切点。使用 `--parser native` 可对原输入运行内置参考解析器。要重跑指定框架，请显式提供 [可信适配器](integrations/README.md)。字符分块与模型 token 分块含义不同。
+Check commands return **0** for success, **1** for findings or changed diagnoses and **2** for input, configuration or adapter errors. Use `--json -` for machine-readable output. After installing the wheel, use `streamcheck` in place of `python3 -m streamcheck`.
 
-## 已包含的实测证据
+## Vary the chunk boundaries
 
-| 解析器 | 输入与条件 | 观测结果 |
+| Option | Input delivered per callback |
+| --- | --- |
+| `-s full` | All bytes in one streaming callback, compared with the non-streaming path |
+| `-s char` or `-s chars:8` | One or eight Unicode code points |
+| `-s bytes:1` | One byte, including splits inside UTF-8 characters |
+| `-s random:17:42` | One to 17 bytes, using seed 42 |
+| `-s cuts:10,24` | Split after bytes 10 and 24 |
+| `--matrix` | Full input, widths of 1, 2 and 8 characters, single bytes and seeded random chunks |
+| `--sweep` | Full input and every possible single split, up to 1,024 bytes |
+| `--repro DIR --minimize` | Remove unnecessary splits while preserving the input and diagnostic signature |
+
+Repeat `-s` to try several strategies. A recording preserves its original boundaries. To use new boundaries, choose `--parser native` for the reference implementation or supply a [trusted adapter](integrations/README.md) to run upstream parser code again. Character counts and token counts can differ.
+
+## Recorded results
+
+| Implementation | Controlled input | Observed result |
 | --- | --- | --- |
-| [SGLang MistralDetector](https://github.com/sgl-project/sglang/issues/57813) · `937059aa24` | 北京、上海两个天气调用，每 5 字符一块 | 完整解析 2 次，流式输出 1 次 |
-| [vLLM xLAMToolParser](https://github.com/vllm-project/vllm/issues/73621) · `v0.34.0` | 同一份 57 字节输入，每块 1 或 16 个字符 | 单字符通过，16 字符时参数仅剩 `{` |
-| [Semantic Kernel Ollama](https://github.com/microsoft/semantic-kernel/issues/14614) · `1.45.0` 和 `1.46.0` | 巴黎天气和东京时区，共 22 块 | 1.45.0 聚合出 1 次调用，1.46.0 保留 2 次 |
+| [SGLang MistralDetector](https://github.com/sgl-project/sglang/issues/57813) · `937059aa24` | London and Chicago, five characters per chunk | The batch parser returned two calls. The stream emitted one. |
+| [vLLM xLAMToolParser](https://github.com/vllm-project/vllm/issues/73621) · `v0.34.0` | One 57-byte input, 114 runs | 48 of 57 fixed widths failed. Width 16 returned just `{` for the arguments. Width 1 passed. |
+| [Semantic Kernel Ollama](https://github.com/microsoft/semantic-kernel/issues/14614) · `1.45.0` and `1.46.0` | Two calls from the same 22-chunk NDJSON capture | Version 1.45.0 merged their arguments. Version 1.46.0 kept the calls separate. |
 
-前两项直接运行隔离后的上游解析源码。第三项使用两个正式发行的 Python 包，只替换 Ollama 网络返回值。未启动模型服务器。其余协议样例和故障模拟在界面里单独标明。详见 [实测方法与结果](docs/experiments.md)。
+The SGLang and vLLM runs use upstream parser code in isolation. The SDK comparison uses installed releases with a stubbed Ollama network response. The library labels synthetic fixtures and fault simulations separately. These [measurements](docs/experiments.md) apply to the specified inputs and versions.
 
 ```bash
 python3 -m streamcheck diff kernel-145 kernel-146 --html artifacts/versions.html
@@ -87,14 +101,14 @@ python3 -m streamcheck diff vllm-truncated vllm-character --allow-rechunk
 python3 -m streamcheck corpus --html artifacts/streamcheck.html
 ```
 
-## 证据边界
+## What a capture can prove
 
-- 只有客户端流时，`wire-replay` 检查传输分块是否影响归并结果。上游完全漏发且没有可见痕迹的调用，需要 `--expect`、原始输出或最终快照才能识别。严格 CI 可启用 `--require-baseline`。
-- 完成事件中的参数单独交叉验证，损坏的增量不会被正确的最终快照覆盖。调用缺失的诊断位置表示可以确认缺失的时刻，无法仅凭客户端流确定服务端代码行。
-- 输入和导出文件可能包含敏感参数。分享前请脱敏。内置解析器不会执行模型请求的函数。外部适配器拥有当前用户的脚本执行权限，只运行自己信任的代码。
-- 当前覆盖 [格式与接口说明](docs/format.md) 中列出的函数调用子集，暂不包含在线抓包、真实 token 化、模型推理和所有厂商的内置服务端工具。
+- With only a client stream, `wire-replay` checks that changing transport boundaries preserves the result. Detecting a call omitted upstream requires additional evidence such as a baseline, raw output or a completion snapshot. Use `--require-baseline` in strict CI.
+- Completion snapshots are checked separately. A valid snapshot cannot hide broken deltas. A missing-call marker shows when the loss became observable. Locating the server-side cause may require server logs.
+- Redact inputs and exports before sharing them. StreamCheck never executes the requested tools. External adapters run with your local account's permissions.
+- The [format reference](docs/format.md) lists supported function calls. Live capture, inference, tokenization and provider-specific server tools are outside the current scope.
 
-## 开发与验证
+## Development
 
 ```bash
 python3 -m venv .venv
@@ -106,7 +120,7 @@ ruff format --check streamcheck tests integrations
 mypy streamcheck
 ```
 
-浏览器测试单独安装 Playwright。已有 Google Chrome 时，可设置 `STREAMCHECK_BROWSER=chrome` 并省略下载 Chromium 的步骤。
+Run the browser checks separately. Set `STREAMCHECK_BROWSER=chrome` to use an installed Chrome instead of downloading Chromium.
 
 ```bash
 python -m pip install playwright
@@ -114,10 +128,6 @@ python -m playwright install chromium
 python -m tests.ui_smoke
 ```
 
-[GitHub Actions](.github/workflows/tests.yml) 在 push、pull request 或手动触发时测试 Python 3.10–3.14，构建发行包，并执行浏览器检查。工作流上传内置案例的 JUnit、JSON 和离线报告。项目核心不依赖第三方运行库。
+[GitHub Actions](.github/workflows/tests.yml) runs on pushes, pull requests and manual dispatches. It tests Python 3.10–3.14, builds the distribution, checks the browser app and uploads JUnit XML, JSON and the offline report.
 
-- [输入、案例格式、Python API 与诊断](docs/format.md)
-- [实测方法与分块敏感性实验](docs/experiments.md)
-- [运行真实解析器与自定义适配器](integrations/README.md)
-- [内部结构和测试策略](docs/architecture.md)
-- [首版验收记录与复验命令](docs/validation.md)
+[Formats and API](docs/format.md) · [Experiments](docs/experiments.md) · [Integrations](integrations/README.md) · [Architecture](docs/architecture.md) · [Validation](docs/validation.md)

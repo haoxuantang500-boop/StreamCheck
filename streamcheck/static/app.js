@@ -68,46 +68,51 @@
     "openai-responses": "OpenAI Responses",
     anthropic: "Claude Messages",
     ollama: "Ollama",
-    json: "工具调用 JSON",
+    json: "Tool call JSON",
     mistral: "Mistral",
     hermes: "Hermes",
   };
-  const categories = { local: "本次导入", recorded: "解析器实测", fixture: "协议样例", simulation: "故障模拟" };
+  const categories = {
+    local: "Imported",
+    recorded: "Recorded runs",
+    fixture: "Protocol fixtures",
+    simulation: "Fault simulations",
+  };
   const oracle = {
-    explicit: "独立基准",
-    batch: "完整输入解析",
-    "adapter-batch": "解析器非流式输出",
-    "wire-replay": "整段回放",
-    "final-output": "结束事件快照",
-    none: "无有效基准",
+    explicit: "External baseline",
+    batch: "Full-input parse",
+    "adapter-batch": "Non-streaming parser output",
+    "wire-replay": "Whole-stream replay",
+    "final-output": "Completion snapshot",
+    none: "No valid baseline",
   };
   const stages = {
-    model: "模型输出",
-    decode: "字符解码",
-    framing: "事件分帧",
-    assembly: "增量归并",
-    protocol: "协议",
-    arguments: "参数解析",
-    comparison: "调用对比",
+    model: "Model output",
+    decode: "Text decoding",
+    framing: "Event framing",
+    assembly: "Delta assembly",
+    protocol: "Protocol",
+    arguments: "Argument parsing",
+    comparison: "Call comparison",
   };
   const reasons = {
-    MISSING_CALL: "调用缺失",
-    EXTRA_CALL: "调用多出",
-    INVALID_ARGUMENTS: "参数无效",
-    MISSING_ARGUMENTS: "参数缺失",
-    MERGED_CALL: "调用误合并",
-    POSSIBLE_MERGE: "疑似误合并",
-    INDEX_GAP: "索引不连续",
-    ARGUMENT_TYPE: "类型不一致",
-    SNAPSHOT_MISMATCH: "快照不一致",
-    ARGUMENT_VALUE: "参数不一致",
-    INVALID_UTF8: "编码异常",
-    INVALID_FRAME: "帧异常",
-    MISSING_TERMINATOR: "流中断",
-    MISSING_INDEX: "索引缺失",
-    MISSING_NAME: "函数名缺失",
-    ID_CONFLICT: "ID 冲突",
-    INCOMPLETE_FRAME: "帧不完整",
+    MISSING_CALL: "Missing call",
+    EXTRA_CALL: "Extra call",
+    INVALID_ARGUMENTS: "Invalid arguments",
+    MISSING_ARGUMENTS: "Missing arguments",
+    MERGED_CALL: "Merged calls",
+    POSSIBLE_MERGE: "Possible merge",
+    INDEX_GAP: "Index gap",
+    ARGUMENT_TYPE: "Type mismatch",
+    SNAPSHOT_MISMATCH: "Snapshot mismatch",
+    ARGUMENT_VALUE: "Value mismatch",
+    INVALID_UTF8: "Invalid encoding",
+    INVALID_FRAME: "Invalid frame",
+    MISSING_TERMINATOR: "Truncated stream",
+    MISSING_INDEX: "Missing index",
+    MISSING_NAME: "Missing name",
+    ID_CONFLICT: "ID conflict",
+    INCOMPLETE_FRAME: "Incomplete frame",
   };
   const data = {
     entries: [],
@@ -133,16 +138,19 @@
       ? e.report.engine.split(" · ")[0]
       : (names[e.report.protocol] || e.report.format) +
         (["sse", "ndjson"].includes(e.report.format) ? " · " + e.report.format.toUpperCase() : " · JSON");
+  const countLabel = (n, unit) => n + " " + unit + (Number(n) === 1 ? "" : "s");
+  const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
+  $("searchKey").textContent = searchKey;
   const specLabel = (spec) => {
     const [mode, n, seed] = spec.split(":");
     return (
       {
-        full: "完整输入",
-        char: "单字符",
-        chars: n === "1" ? "单字符" : n + " 字符 / 块",
-        bytes: n + " 字节 / 块",
-        random: "随机 1–" + n + " B · 种子 " + seed,
-        cuts: "指定字节切点",
+        full: "Single chunk",
+        char: "1 char per chunk",
+        chars: countLabel(n, "char") + " per chunk",
+        bytes: countLabel(n, "byte") + " per chunk",
+        random: "1–" + n + " B · seed " + seed,
+        cuts: "Custom byte offsets",
       }[mode] || spec
     );
   };
@@ -205,9 +213,9 @@
     $("total").textContent = data.entries.length;
     const failed = matches.filter((e) => !e.report.ok).length;
     const filters = [
-      ["all", "全部", matches.length],
-      ["failed", "异常", failed],
-      ["pass", "通过", matches.length - failed],
+      ["all", "All", matches.length],
+      ["failed", "Failed", failed],
+      ["pass", "Passed", matches.length - failed],
     ];
     $("filters").innerHTML = filters
       .map(
@@ -261,7 +269,7 @@
               "</strong><small>" +
               esc(sourceLabel(e)) +
               '</small></span><span title="' +
-              (e.report.ok ? "通过" : "异常") +
+              (e.report.ok ? "Passed" : "Failed") +
               '" class="status-dot ' +
               (e.report.ok ? "" : "failed") +
               '"></span></button>'
@@ -271,7 +279,7 @@
       }
       grouped += "</section>";
     }
-    $("cases").innerHTML = grouped || '<div class="empty">没有匹配的案例</div>';
+    $("cases").innerHTML = grouped || '<div class="empty">No matching cases</div>';
   }
   function updateTitle() {
     const report = r(),
@@ -281,7 +289,7 @@
     const first = report.findings[0];
     $("badge").className = "badge" + (report.ok ? "" : " failed");
     $("badge").innerHTML =
-      ico(report.ok ? "check" : "alert") + (report.ok ? "检查通过" : reasons[first.code] || "发现异常");
+      ico(report.ok ? "check" : "alert") + (report.ok ? "Passed" : reasons[first.code] || "Issue found");
     const sep = '<span class="sep"></span>';
     let parts = [];
     if (c().recording) {
@@ -296,7 +304,7 @@
     } else {
       parts.push("<span>" + ico("branch") + esc(names[report.protocol] || report.format) + "</span>");
       parts.push(esc(report.format.toUpperCase()));
-      if (category(entry) === "simulation" || c().parser !== "native") parts.push("故障模拟");
+      if (category(entry) === "simulation" || c().parser !== "native") parts.push("Simulation");
     }
     const url = c().source?.url;
     const issue =
@@ -318,19 +326,21 @@
         report.expected &&
         JSON.stringify(e.report.expected) === JSON.stringify(report.expected),
     );
-    if (peers.length) parts.push(button("peers", "查看对照", "columns", "text-link teal"));
+    if (peers.length) parts.push(button("peers", "Compare runs", "columns", "text-link teal"));
     $("meta").innerHTML = parts.join(sep);
     on("peers", () => peersDialog([entry, ...peers]));
     $("spec").innerHTML =
       (c().recording ? ico("lock") : "") + esc(specLabel(report.strategy)) + " · " + report.bytes + " B";
-    $("spec").title = c().recording ? "固定实测切点。可在回放设置中切换为内置解析器。" : report.strategy;
+    $("spec").title = c().recording
+      ? "This recording has fixed boundaries. Use Replay settings to switch to the reference parser."
+      : report.strategy;
     $("origin").textContent =
-      (c().recording ? "实测记录" : c().parser !== "native" ? "故障模拟" : "内置解析器") +
+      (c().recording ? "Recording" : c().parser !== "native" ? "Simulation" : "Reference parser") +
       "  ·  " +
       (oracle[report.oracle] || report.oracle) +
       "  ·  UTF-8" +
-      (c().reproduction?.ignore_ids ? "  ·  忽略跨请求 ID" : "") +
-      (c().reproduction?.require_baseline ? "  ·  要求比较基准" : "");
+      (c().reproduction?.ignore_ids ? "  ·  Ignoring cross-request IDs" : "") +
+      (c().reproduction?.require_baseline ? "  ·  Baseline required" : "");
     $("eventNum").textContent = report.event_count;
   }
   function choose(entry, options = {}) {
@@ -399,7 +409,7 @@
         const g = group(e.chunk);
         data.groups[g].kind = "output";
         if (e.name) markers.push({ g, text: e.name });
-        else if (e.arguments && e.arguments.length > 1) markers.push({ g, text: "参数增量" });
+        else if (e.arguments && e.arguments.length > 1) markers.push({ g, text: "Argument delta" });
       }
     }
     for (const finding of r().findings) {
@@ -423,8 +433,9 @@
       labels = [];
     function tag(g, text, failed) {
       const w = Math.min(
-        140,
-        20 + Array.from(text.slice(0, 20)).reduce((sum, ch) => sum + (ch.charCodeAt(0) > 127 ? 12 : 7), 0),
+        width,
+        196,
+        20 + Array.from(text.slice(0, 26)).reduce((sum, ch) => sum + (ch.charCodeAt(0) > 127 ? 12 : 7), 0),
       );
       const left = Math.max(0, Math.min(width - w, (x(g) * width) / 100 - w / 2));
       if (placed.some(([l, h]) => left + w + 12 > l && left < h + 12) || placed.length >= 4) return;
@@ -443,7 +454,7 @@
     }
     if (r().findings.length) {
       const first = r().findings[0];
-      tag(group(first.chunk), "#" + first.chunk + " " + (reasons[first.code] || "异常"), true);
+      tag(group(first.chunk), "#" + first.chunk + " " + (reasons[first.code] || "Failed"), true);
     }
     if (total > 2) for (const m of markers) tag(m.g, m.text, false);
     $("markers").innerHTML = labels.join("");
@@ -476,7 +487,7 @@
   function refreshChart() {
     const n = data.current;
     $("chart").setAttribute("aria-valuenow", n);
-    $("chart").setAttribute("aria-valuetext", "第 " + n + " 块，共 " + r().chunks + " 块");
+    $("chart").setAttribute("aria-valuetext", "Chunk " + n + " of " + r().chunks);
     Array.from($("bars").children).forEach((el, i) => {
       const g = data.groups[i];
       el.classList.toggle("active", g.a <= n && n <= g.b);
@@ -506,19 +517,26 @@
     );
     const keys = new Set([...exp.keys(), ...got.keys()]);
     const oracleLabel =
-      { "wire-replay": "整段回放", "final-output": "最终快照", none: "未提供基准", explicit: "独立基准" }[
-        report.oracle
-      ] || "非流式基准";
+      {
+        "wire-replay": "Whole-stream replay",
+        "final-output": "Final snapshot",
+        none: "No baseline",
+        explicit: "External baseline",
+      }[report.oracle] || "Non-streaming";
     if (!keys.size)
-      return '<div class="empty">' + (atEnd ? "本次回放没有可展示的工具调用" : "等待调用增量…") + "</div>";
+      return (
+        '<div class="empty">' +
+        (atEnd ? "No tool calls in this replay" : "Waiting for tool calls…") +
+        "</div>"
+      );
     let html =
-      '<div class="compare-grid compare-head"><span>工具调用</span><span>' +
+      '<div class="compare-grid compare-head"><span>Tool call</span><span>' +
       oracleLabel +
       ' <b class="number">' +
       (report.expected ? exp.size : "–") +
-      '</b></span><span>流式结果 <b class="number">' +
+      '</b></span><span>Stream <b class="number">' +
       got.size +
-      "</b></span><span>状态</span><span></span></div>";
+      "</b></span><span>Status</span><span></span></div>";
     for (const k of keys) {
       const before = exp.get(k),
         after = got.get(k),
@@ -530,28 +548,28 @@
       const pending = !atEnd && !done && !lost;
       const state = pending
         ? after
-          ? "接收中"
-          : "等待"
+          ? "Receiving"
+          : "Pending"
         : lost
-          ? "缺失"
+          ? "Missing"
           : !before && report.expected
-            ? "多出"
+            ? "Extra"
             : changed
               ? after?.arguments === null
-                ? "无效"
-                : "差异"
+                ? "Invalid"
+                : "Changed"
               : report.expected
-                ? "一致"
-                : "已接收";
+                ? "Match"
+                : "Received";
       const open = data.expanded.has(k);
       const received = !after
         ? '<span class="' +
           (lost ? "unreceived" : "waiting") +
           '">' +
-          (lost ? "未收到调用" : "等待增量") +
+          (lost ? "No call received" : "Waiting for data") +
           "</span>"
         : !done
-          ? '<span class="waiting">正在拼接…</span>'
+          ? '<span class="waiting">Assembling…</span>'
           : after.arguments === null
             ? '<code class="invalid">' + esc(after.raw || "∅") + "</code>"
             : "<code>" + jsonColor(after.arguments) + "</code>";
@@ -568,14 +586,14 @@
         '</span><strong title="' +
         esc(call.name) +
         '">' +
-        esc(call.name || "未命名") +
+        esc(call.name || "Unnamed") +
         "</strong></span>" +
         '<span class="arg" data-label="' +
         oracleLabel +
         '"><code>' +
         (before ? jsonColor(before.arguments) : "—") +
         "</code></span>" +
-        '<span class="arg" data-label="流式结果">' +
+        '<span class="arg" data-label="Stream">' +
         received +
         "</span>" +
         '<span class="status ' +
@@ -589,7 +607,7 @@
       if (open) {
         const raw = done
           ? pretty({ name: after.name, id: after.id, arguments: after.arguments }) +
-            (after.arguments === null ? "\n\n原始参数\n" + after.raw : "")
+            (after.arguments === null ? "\n\nRaw arguments\n" + after.raw : "")
           : after
             ? report.events
                 .filter((e) => key(e) === k && e.chunk <= data.current && ["call", "delta"].includes(e.kind))
@@ -604,14 +622,13 @@
           ) +
           codeBlock(
             done
-              ? "流式结果 · #" +
+              ? "Stream · #" +
                   after.first_chunk +
-                  " 至 #" +
+                  "–#" +
                   after.last_chunk +
                   " · " +
-                  after.deltas +
-                  " 次输出"
-              : "流式结果",
+                  countLabel(after.deltas, "update")
+              : "Stream",
             raw,
           ) +
           "</div>";
@@ -621,7 +638,7 @@
   }
   function eventView() {
     const events = r().events;
-    if (!events.length) return '<div class="empty">没有收到工具调用增量或结束事件</div>';
+    if (!events.length) return '<div class="empty">No tool call deltas or completion events</div>';
     return (
       '<div class="events">' +
       events
@@ -647,7 +664,9 @@
         )
         .join("") +
       (r().event_count > events.length
-        ? '<p class="notice">仅展示前 ' + events.length + " 条事件。诊断使用完整输入。</p>"
+        ? '<p class="notice">Showing the first ' +
+          events.length +
+          " events. Diagnostics use the entire input.</p>"
         : "") +
       "</div>"
     );
@@ -678,15 +697,16 @@
     const oldScroll = $("detail").firstElementChild?.scrollTop || 0;
     $("tabAction").innerHTML =
       view === "source"
-        ? button("copy", "复制", "copy", "text-link")
+        ? button("copy", "Copy", "copy", "text-link")
         : view === "events"
-          ? button("follow", "当前分块", "target", "text-link")
+          ? button("follow", "Current chunk", "target", "text-link")
           : hasExperiment()
-            ? button("experiment", "分块实测", "grid", "text-link teal")
+            ? button("experiment", "Chunk experiment", "grid", "text-link teal")
             : !archive
-              ? button("matrix", "分块测试", "grid", "text-link teal")
+              ? button("matrix", "Test chunking", "grid", "text-link teal")
               : "";
-    $("detail").innerHTML = view === "source" ? sourceView() : view === "events" ? eventView() : compareView();
+    $("detail").innerHTML =
+      view === "source" ? sourceView() : view === "events" ? eventView() : compareView();
     if (oldScroll && $("detail").firstElementChild) $("detail").firstElementChild.scrollTop = oldScroll;
     if (view === "source") {
       const el = $("detail").querySelector("mark");
@@ -697,9 +717,9 @@
     on("copy", async () => {
       try {
         await navigator.clipboard.writeText(c().input ?? c().input_b64);
-        toast(c().input_b64 ? "已复制 Base64 数据" : "已复制原始输入");
+        toast(c().input_b64 ? "Copied Base64 data" : "Copied raw input");
       } catch {
-        toast("浏览器阻止了自动复制，可直接选中文本复制");
+        toast("Clipboard access blocked. Select the text to copy it.");
       }
     });
     on("matrix", matrixDialog);
@@ -721,14 +741,15 @@
     const final = data.current === report.chunks;
     const issues = report.findings.filter((f) => f.chunk <= data.current);
     if (!issues.length) {
-      let text = final ? "流式结果与基准一致" : "正在接收模型输出",
+      let text = final ? "Stream matches the baseline" : "Receiving model output",
         copy = final
-          ? "调用数量、函数名和 JSON 参数均匹配。"
-          : "已回放 " + data.current + " / " + report.chunks + " 块。未结束的调用仍在等待后续增量。";
+          ? "Call counts, function names and JSON arguments match."
+          : "Replayed " + data.current + " of " + report.chunks + " chunks. Waiting for more output.";
       const wireOnly = report.oracle === "wire-replay";
       if (final && wireOnly) {
-        text = "分块前后结果一致";
-        copy = "仅检查同一份记录的分块一致性。请导入独立的非流式结果，以识别上游漏发的调用。";
+        text = "Replaying the same stream produced identical calls";
+        copy =
+          "This checks chunk boundaries only. Supply an independent baseline to find calls omitted upstream.";
       }
       return (
         '<div class="diagnosis ' +
@@ -750,31 +771,37 @@
           const ref = report.expected?.find((item) => key(item) === key(f));
           if (f.code === "MISSING_CALL" && ref) {
             const arg = Object.values(ref.arguments).find((x) => typeof x === "string" && x.length < 32);
-            title = "第 " + (f.index + 1) + " 个工具调用缺失" + (arg ? " · " + arg : "");
+            title = "Missing tool call #" + f.index + (arg ? " · " + arg : "");
             if (f.source_chunk && f.evidence === "eof")
               copy =
-                "原始输入中的调用在第 " +
+                "The input object closed in chunk " +
                 f.source_chunk +
-                " 块闭合。到第 " +
+                ". The stream ended at chunk " +
                 f.chunk +
-                " 块流结束时，仍未收到对应的增量。";
-            else if (f.evidence === "discard") copy = "第 " + f.chunk + " 块中，模拟解析器未单独输出这次调用。";
+                " without a matching call.";
+            else if (f.evidence === "discard")
+              copy = "The simulated parser skipped this call in chunk " + f.chunk + ".";
             else
               copy =
-                "基准包含 " + ref.name + " " + JSON.stringify(ref.arguments) + "，流式记录中未找到对应调用。";
+                "The baseline includes " +
+                ref.name +
+                " " +
+                JSON.stringify(ref.arguments) +
+                ". The stream has no matching call.";
           } else if (f.code === "INVALID_ARGUMENTS") {
-            title = "工具参数不是有效的 JSON";
+            title = "Tool arguments contain invalid JSON";
             copy =
-              "最后一次参数输出在第 " +
-              f.chunk +
-              " 块。实际参数为 " +
-              JSON.stringify(f.actual) +
-              "。" +
-              f.message;
+              "Last update at chunk " + f.chunk + ". Received " + JSON.stringify(f.actual) + ". " + f.message;
           } else if (f.expected !== undefined || f.actual !== undefined) {
-            copy = "预期 " + (f.expected ?? "—") + "，实际 " + (f.actual ?? "—") + "。";
+            copy = "Expected " + (f.expected ?? "—") + ", received " + (f.actual ?? "—") + ".";
           } else {
-            copy = (stages[f.stage] || f.stage) + " · 第 " + f.chunk + " 块，已读取 " + f.end + " 个字节。";
+            copy =
+              (stages[f.stage] || f.stage) +
+              " · chunk " +
+              f.chunk +
+              " · " +
+              countLabel(f.end, "byte") +
+              " read.";
           }
           const origin =
             Number.isInteger(f.source_start) && f.source_end > f.source_start
@@ -782,7 +809,7 @@
                 f.source_start +
                 "," +
                 f.source_end +
-                '">查看原调用' +
+                '">Show in source' +
                 ico("arrow") +
                 "</button>"
               : "";
@@ -800,14 +827,14 @@
             f.chunk +
             '" data-diagnostic="true">' +
             ico("target") +
-            "定位 #" +
+            "Jump to #" +
             f.chunk +
             "</button></div>"
           );
         })
         .join("") +
       (report.issues > report.findings.length
-        ? '<p class="hint">只展示前 ' + report.findings.length + " 项诊断。</p>"
+        ? '<p class="hint">Showing the first ' + report.findings.length + " findings.</p>"
         : "")
     );
   }
@@ -829,7 +856,7 @@
     clearTimeout(data.timer);
     data.timer = 0;
     $("play").innerHTML = ico("play");
-    $("play").setAttribute("aria-label", "播放");
+    $("play").setAttribute("aria-label", "Play");
   }
   function jump(n) {
     stop();
@@ -875,7 +902,7 @@
       showFrame();
     }
     $("play").innerHTML = ico("pause");
-    $("play").setAttribute("aria-label", "暂停");
+    $("play").setAttribute("aria-label", "Pause");
     tick();
   }
 
@@ -926,13 +953,13 @@
     });
   }
   async function post(path, item, extra = {}) {
-    if (archive) throw new Error("当前为离线报告，启动本地服务后可重新解析。");
+    if (archive) throw new Error("Start the local server to parse new data. This report is offline.");
     const res = await fetch("/api/" + path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ case: item, ...extra }),
     });
-    if (!res.ok) throw new Error((await res.json()).error || "回放失败");
+    if (!res.ok) throw new Error((await res.json()).error || "Replay failed");
     return path === "html" ? res.blob() : parsePayload(await res.text());
   }
   function install(entry, replaceCurrent = false) {
@@ -959,7 +986,7 @@
     delete result.cuts;
     result.strategy = r().strategy === "cuts" ? "chars:8" : r().strategy;
     if (c().recording || c().parser !== "native") {
-      result.notes = "使用原始输入和基准在内置解析器上重新分块。";
+      result.notes = "Replayed with the reference parser using the original input and baseline.";
       result.source = { category: "fixture" };
     }
     return result;
@@ -970,21 +997,24 @@
     const bytes = data.bytes.subarray(start, end);
     const events = data.eventMap.get(n) || [];
     modal(
-      "分块 #" + pad(n) + " / " + r().chunks,
-      '<div class="preview"><p>字节区间 [' +
+      "Chunk #" + pad(n) + " / " + r().chunks,
+      '<div class="preview"><p>Byte range [' +
         start +
         ", " +
         end +
         ") · " +
         bytes.length +
         " B · UTF-8</p><br>" +
-        codeBlock("原始内容", new TextDecoder().decode(bytes)) +
-        codeBlock("十六进制", hex(bytes.subarray(0, 1024)) + (bytes.length > 1024 ? " …" : "")) +
-        codeBlock("解析事件", events.map((e) => e.kind + "  " + e.detail).join("\n") || "本块没有调用输出") +
+        codeBlock("Raw text", new TextDecoder().decode(bytes)) +
+        codeBlock("Hex", hex(bytes.subarray(0, 1024)) + (bytes.length > 1024 ? " …" : "")) +
+        codeBlock(
+          "Parser events",
+          events.map((e) => e.kind + "  " + e.detail).join("\n") || "No tool output in this chunk",
+        ) +
         "</div>",
-      button("prevChunk", "上一块", "back") +
-        button("nextChunk", "下一块", "next") +
-        button("cancel", "完成", "", "btn primary"),
+      button("prevChunk", "Previous", "back") +
+        button("nextChunk", "Next", "next") +
+        button("cancel", "Done", "", "btn primary"),
     );
     $("prevChunk").disabled = n === 1;
     $("nextChunk").disabled = n === r().chunks;
@@ -1009,10 +1039,10 @@
     return (
       '<div class="wide check-options"><label><input type="checkbox" id="ignoreIds" ' +
       (flags.ignore_ids ? "checked" : "") +
-      ">忽略跨请求 ID 差异</label>" +
+      ">Ignore ID differences across requests</label>" +
       '<label><input type="checkbox" id="requireBaseline" ' +
       (flags.require_baseline ? "checked" : "") +
-      ">要求比较基准</label></div>"
+      ">Require a baseline</label></div>"
     );
   }
   function readOptions() {
@@ -1024,58 +1054,59 @@
     const canShrink = !recorded && !r().ok && r().chunks > 1;
     const parser = c().parser;
     const modes = {
-      full: "完整输入",
-      chars: "固定字符数",
-      bytes: "固定字节数",
-      random: "随机字节数",
-      cuts: "指定字节切点",
+      full: "Single chunk",
+      chars: "Fixed character count",
+      bytes: "Fixed byte count",
+      random: "Random byte count",
+      cuts: "Custom byte offsets",
     };
     const inputs =
       '<div class="form-grid">' +
       (recorded
-        ? '<div class="notice wide">当前记录绑定 ' +
+        ? '<div class="notice wide">This recording uses fixed chunk boundaries from ' +
           esc(r().engine) +
           " " +
           esc(r().version) +
-          " 的实测切点。应用后，内置解析器将重新处理相同输入，并与实测的非流式结果比对。原记录仍保留在案例库。</div>"
+          ". Replay uses the reference parser with the recorded input and non-streaming baseline. The original recording stays in the library.</div>"
         : "") +
-      '<label class="wide">解析器<select class="field" id="parser">' +
-      option("native", "StreamCheck · 内置参考解析器", parser) +
+      '<label class="wide">Parser<select class="field" id="parser">' +
+      option("native", "StreamCheck · Reference parser", parser) +
       (!isWire()
-        ? option("single", "故障模拟 · 每块仅输出首个调用", parser)
+        ? option("single", "Simulate dropping later calls in a chunk", parser)
         : r().protocol === "ollama"
-          ? option("merge", "故障模拟 · 合并所有调用", parser)
+          ? option("merge", "Simulate merging all calls", parser)
           : "") +
       "</select></label>" +
-      '<label>分块方式<select class="field" id="strategy">' +
+      '<label>Chunk strategy<select class="field" id="strategy">' +
       Object.entries(modes)
         .map(([v, l]) => option(v, l, mode))
         .join("") +
       "</select></label>" +
-      '<label id="widthLabel"><span id="widthName">每块字符数</span><input class="field" id="width" type="number" min="1" max="2147483647" value="' +
+      '<label id="widthLabel"><span id="widthName">Characters per chunk</span><input class="field" id="width" type="number" min="1" max="2147483647" value="' +
       esc(num || 8) +
       '"></label>' +
-      '<label id="seedLabel">随机种子<input class="field" id="seed" type="number" min="0" max="2147483647" value="' +
+      '<label id="seedLabel">Random seed<input class="field" id="seed" type="number" min="0" max="2147483647" value="' +
       esc(seed || 42) +
       '"></label>' +
-      '<label class="wide" id="cutsLabel">切点列表 · 从 0 开始的字节偏移<textarea class="field" rows="3" id="cuts" placeholder="例如 6, 18, 42">' +
+      '<label class="wide" id="cutsLabel">Split points · zero-based byte offsets<textarea class="field" rows="3" id="cuts" placeholder="e.g. 6, 18, 42">' +
       esc((c().cuts || []).join(", ")) +
       "</textarea></label>" +
       checkOptions(c().reproduction) +
-      '<p class="wide hint">输入共 ' +
+      '<p class="wide hint">Input size · ' +
       r().bytes +
-      " 字节。字符分块按 Unicode 码点计数，字节分块可以切入单个汉字。两者都不等同于模型 token。</p></div>";
+      " bytes. Character widths count Unicode code points. Byte offsets can split a UTF-8 character. Token boundaries may differ.</p></div>";
     modal(
-      "回放设置",
+      "Replay settings",
       inputs,
-      (canShrink ? button("shrink", "缩减切点", "sliders", "btn first") : "") +
-        button("edit", "编辑输入", "edit") +
-        button("apply", "应用并回放", "play", "btn primary"),
+      (canShrink ? button("shrink", "Minimize", "sliders", "btn first") : "") +
+        button("edit", "Edit input", "edit") +
+        button("apply", "Apply and replay", "play", "btn primary"),
     );
     function sync() {
       const v = $("strategy").value;
       $("widthLabel").hidden = ["full", "cuts"].includes(v);
-      $("widthName").textContent = { random: "最大字节数", chars: "每块字符数", bytes: "每块字节数" }[v] || "";
+      $("widthName").textContent =
+        { random: "Maximum bytes", chars: "Characters per chunk", bytes: "Bytes per chunk" }[v] || "";
       $("seedLabel").hidden = v !== "random";
       $("cutsLabel").hidden = v !== "cuts";
     }
@@ -1097,9 +1128,10 @@
         } else
           item.strategy =
             v === "full" ? v : v + ":" + $("width").value + (v === "random" ? ":" + $("seed").value : "");
-        if (item.parser !== "native") item.notes = "在本机模拟故障，查看分块对调用解析的影响。";
+        if (item.parser !== "native")
+          item.notes = "This local simulation shows how chunk boundaries affect parsing.";
         install(await post("analyze", item), true);
-        toast("已重新解析 " + r().chunks + " 个分块");
+        toast("Parsed " + countLabel(r().chunks, "chunk"));
       }),
     );
     on("shrink", () =>
@@ -1107,7 +1139,14 @@
         const before = r().chunks;
         const result = await post("minimize", c());
         install(result.entry, true);
-        toast("保留相同诊断，" + before + " → " + r().chunks + " 块 · 尝试 " + result.trials + " 次");
+        toast(
+          "Same diagnosis · " +
+            before +
+            " → " +
+            countLabel(r().chunks, "chunk") +
+            " · " +
+            countLabel(result.trials, "trial"),
+        );
       }),
     );
   }
@@ -1123,13 +1162,13 @@
   }
   function experimentDialog() {
     modal(
-      "xLAM 分块实测",
-      "<p>同一份 57 字节输入，由 vLLM v0.34.0 的解析器逐次独立运行。选择数字查看对应的实测增量。</p>" +
-        '<div class="experiment-switch"><button id="widths">固定字符宽度</button><button id="splits">单个字节切点</button></div>' +
+      "xLAM chunk experiment",
+      "<p>Each run uses a fresh vLLM v0.34.0 parser and the same 57-byte input. Select a number to replay the recorded deltas.</p>" +
+        '<div class="experiment-switch"><button id="widths">Fixed widths</button><button id="splits">Single splits</button></div>' +
         '<div id="experimentStats"></div><div id="experimentGrid"></div>' +
-        '<div class="experiment-key"><span><i></i>通过</span><span><i></i>无效 JSON</span><span><i></i>未输出参数</span></div><p id="experimentHint"></p>',
-      (archive ? "" : button("referenceMatrix", "内置解析器对照", "grid", "btn first")) +
-        button("cancel", "关闭"),
+        '<div class="experiment-key"><span><i></i>Passed</span><span><i></i>Invalid JSON</span><span><i></i>No arguments</span></div><p id="experimentHint"></p>',
+      (archive ? "" : button("referenceMatrix", "Compare reference parser", "grid", "btn first")) +
+        button("cancel", "Close"),
     );
     function show(mode) {
       const fixed = mode === "widths";
@@ -1137,10 +1176,10 @@
       const runs = data.experiment.filter((row) => row.spec.startsWith("chars:") === fixed);
       const passed = runs.filter((row) => row.entry.report.ok).length;
       $("experimentStats").textContent =
-        runs.length + " 种分块  ·  " + passed + " 通过  ·  " + (runs.length - passed) + " 异常";
+        runs.length + " runs  ·  " + passed + " passed  ·  " + (runs.length - passed) + " failed";
       $("experimentHint").textContent = fixed
-        ? "数字为每块的字符数。字符宽度与模型 token 数不同。"
-        : "数字为第一块结束时的字节偏移。0 是不切分的整块对照。";
+        ? "Each number is a character count per chunk. Model token counts may differ."
+        : "Each number is the first chunk’s length in bytes. Select 0 to send the entire input at once.";
       $("experimentGrid").innerHTML = runs
         .map(({ spec, entry }, i) => {
           const width = Number(spec.split(":")[1] || 0);
@@ -1153,10 +1192,10 @@
             entry.report.strategy === r().strategy &&
             JSON.stringify(r().ends) === JSON.stringify(entry.report.ends);
           const title =
-            (fixed ? "字符宽度 " : "切点 ") +
+            (fixed ? "Width " : "Split at byte ") +
             width +
             " · " +
-            (entry.report.ok ? "通过" : entry.report.findings[0].code);
+            (entry.report.ok ? "Passed" : entry.report.findings[0].code);
           return (
             '<button data-experiment="' +
             i +
@@ -1200,13 +1239,13 @@
     const item = recorded ? nativeCase() : { ...c() };
     delete item.cuts;
     modal(
-      "分块测试",
+      "Test chunking",
       '<div class="notice">' +
         (recorded
-          ? "固定的实测记录不能改变切点。以下测试使用内置参考解析器，保留原始输入和非流式基准。"
-          : "对同一份输入运行六种分块策略。选择一行查看对应回放。") +
-        '</div><div id="matrixList" class="matrix">正在检查…</div>',
-      button("cancel", "关闭"),
+          ? "The recording has fixed boundaries. These tests run the reference parser on the same input against the recorded non-streaming baseline."
+          : "Compare six chunk strategies on the same input. Select any row to replay it.") +
+        '</div><div id="matrixList" class="matrix">Checking…</div>',
+      button("cancel", "Close"),
     );
     task(async () => {
       const rows = (await post("matrix", item)).runs;
@@ -1219,14 +1258,14 @@
             '"><span>' +
             esc(specLabel(result.strategy)) +
             '</span><span class="mono">' +
-            result.chunks +
-            " 块</span><span>" +
-            result.actual.length +
-            ' 调用</span><span class="status ' +
+            countLabel(result.chunks, "chunk") +
+            "</span><span>" +
+            countLabel(result.actual.length, "call") +
+            '</span><span class="status ' +
             (result.ok ? "" : "failed") +
             '">' +
             ico(result.ok ? "check" : "fail") +
-            (result.ok ? "通过" : "异常") +
+            (result.ok ? "Passed" : "Failed") +
             "</span></button>",
         )
         .join("");
@@ -1248,33 +1287,33 @@
       '<div class="form-grid">' +
       '<button class="drop wide" id="drop">' +
       ico("upload") +
-      '选择或拖入文件 <span class="hint">.case.json · .sse · .ndjson · .txt · .json</span></button>' +
+      'Choose or drop a file <span class="hint">.case.json · .sse · .ndjson · .txt · .json</span></button>' +
       '<input type="file" id="file" hidden>' +
-      '<label>案例名称<input class="field" maxlength="200" id="caseName" placeholder="本地案例" value="' +
+      '<label>Case name<input class="field" maxlength="200" id="caseName" placeholder="Local case" value="' +
       esc(initial?.name || "") +
       '"></label>' +
-      '<label>输入格式<select class="field" id="format">' +
+      '<label>Input format<select class="field" id="format">' +
       Object.entries({
-        auto: "自动识别",
+        auto: "Auto-detect",
         sse: "SSE",
         ndjson: "NDJSON",
-        json: "工具调用 JSON",
-        mistral: "Mistral 数组",
-        hermes: "Hermes 标签",
+        json: "Tool call JSON",
+        mistral: "Mistral array",
+        hermes: "Hermes tags",
       })
         .map(([v, l]) => option(v, l, initial?.format || "auto"))
         .join("") +
       "</select></label>" +
-      '<label class="wide">原始模型输出或流式响应<textarea spellcheck="false" class="field" rows="6" id="raw" placeholder="粘贴原始输出、SSE 事件或完整的 .case.json 文件"></textarea></label>' +
-      '<label class="wide">非流式基准（可选）<textarea class="field" spellcheck="false" rows="3" id="expect" placeholder="粘贴非流式响应或预期的工具调用数组"></textarea></label>' +
+      '<label class="wide">Raw model output or stream<textarea spellcheck="false" class="field" rows="6" id="raw" placeholder="Paste raw output, SSE events or a complete .case.json file"></textarea></label>' +
+      '<label class="wide">Non-streaming baseline (optional)<textarea class="field" spellcheck="false" rows="3" id="expect" placeholder="Paste a non-streaming response or an array of expected calls"></textarea></label>' +
       checkOptions(initial?.reproduction) +
-      '<p class="wide hint">数据只在本机处理。单个输入上限 512 KiB，刷新后会清空本次导入。仅有流式记录时，建议提供独立基准以检查上游漏发。</p></div>';
+      '<p class="wide hint">Inputs stay on this computer. Limit 512 KiB per input. Reloading clears imports. Add a baseline to detect calls omitted upstream.</p></div>';
     modal(
-      edit ? "编辑输入" : "导入数据",
+      edit ? "Edit input" : "Import data",
       fields,
-      button("sample", "填入示例", "braces", "text-link first") +
-        button("cancel", "取消") +
-        button("run", "检查输入", "play", "btn primary"),
+      button("sample", "Use sample", "braces", "text-link first") +
+        button("cancel", "Cancel") +
+        button("run", "Check input", "play", "btn primary"),
     );
     let optionsChanged = false;
     $("ignoreIds").onchange = $("requireBaseline").onchange = () => {
@@ -1282,7 +1321,7 @@
     };
     let original = initial?.input,
       originalB64 = initial?.input_b64;
-    $("raw").value = original ?? (originalB64 ? "[二进制输入 · 保留原始字节]" : "");
+    $("raw").value = original ?? (originalB64 ? "[Binary input · original bytes preserved]" : "");
     $("expect").value = initial?.expected ? pretty(initial.expected) : "";
     $("raw").oninput = () => {
       original = undefined;
@@ -1290,7 +1329,7 @@
     };
     async function loadFile(file) {
       if (!file) return;
-      if (file.size > 16 * 1024 * 1024) throw new Error("文件大小超过 16 MiB");
+      if (file.size > 16 * 1024 * 1024) throw new Error("File exceeds 16 MiB");
       const body = new Uint8Array(await file.arrayBuffer());
       originalB64 = null;
       try {
@@ -1306,12 +1345,12 @@
           }
         }
       } catch {
-        if (body.length > 512 * 1024) throw new Error("二进制输入上限为 512 KiB");
+        if (body.length > 512 * 1024) throw new Error("Binary input exceeds 512 KiB");
         let str = "";
         for (let i = 0; i < body.length; i += 8192) str += String.fromCharCode(...body.subarray(i, i + 8192));
         originalB64 = btoa(str);
         original = undefined;
-        $("raw").value = "[二进制输入 · 保留原始字节]";
+        $("raw").value = "[Binary input · original bytes preserved]";
       }
       $("caseName").value = file.name.slice(0, 200);
       $("format").value = "auto";
@@ -1331,17 +1370,17 @@
     };
     on("sample", () => {
       $("raw").value =
-        '[TOOL_CALLS] [{"name":"get_weather","arguments":{"city":"北京"}},{"name":"get_weather","arguments":{"city":"上海"}}]';
+        '[TOOL_CALLS] [{"name":"get_weather","arguments":{"city":"London"}},{"name":"get_weather","arguments":{"city":"Chicago"}}]';
       $("raw").oninput();
-      $("caseName").value = "自定义天气查询";
+      $("caseName").value = "Weather sample";
       $("format").value = "auto";
       $("expect").value = "";
     });
     on("run", () =>
       task(async () => {
         const raw = original ?? $("raw").value;
-        if (!originalB64 && !raw.trim()) throw new Error("请粘贴输入或选择文件。");
-        const name = $("caseName").value.trim() || "本地案例 " + (data.imported + 1);
+        if (!originalB64 && !raw.trim()) throw new Error("Paste an input or choose a file.");
+        const name = $("caseName").value.trim() || "Local case " + (data.imported + 1);
         const format = $("format").value;
         let item = {
           schema: "streamcheck/1",
@@ -1361,7 +1400,7 @@
         if (imported?.schema === "streamcheck/1") {
           item = null;
         } else if (name.endsWith(".case.json")) {
-          throw new Error("复现文件无效，需包含 streamcheck/1 格式的 JSON。");
+          throw new Error("Invalid case file. Expected JSON with the streamcheck/1 schema.");
         }
         const expectedText = $("expect").value.trim();
         const next = await post("analyze", item, {
@@ -1370,30 +1409,32 @@
           ...(expectedText ? { expectedText } : {}),
         });
         install(next, edit);
-        toast("回放完成 · " + r().chunks + " 个分块");
+        toast("Replay complete · " + countLabel(r().chunks, "chunk"));
       }),
     );
   }
 
   function help() {
     modal(
-      "使用指南",
-      "<h3>从一次异常开始</h3><p>在案例库选择记录。时间线中，每根柱的高度代表相对字节数，绿色代表调用输出，红色表示可定位的异常。长输入会自动把相邻分块归组。点击、拖动或用方向键定位到单个分块。</p>" +
-        "<h3>如何判断调用丢失</h3><p>对比表以选择分支和工具索引配对。点击一行查看函数名、调用 ID 和参数。缺失通常要到流结束才能确认，定位位置表示可观察到问题的时刻。</p>" +
-        "<h3>三类证据</h3><p>实测记录使用固定版本的解析器代码，在隔离环境中生成，未启动模型服务。协议样例用于验证消息格式。故障模拟用于观察错误实现对分块的敏感度。</p>" +
+      "User guide",
+      "<h3>Read the timeline</h3><p>Pick a case. Bar height shows relative chunk size. Teal marks tool output and red marks a finding. Long inputs group neighboring chunks. Click, drag or use the arrow keys to inspect one chunk.</p>" +
+        "<h3>Track a missing call</h3><p>StreamCheck pairs calls by choice and tool index. Expand a row to compare names, IDs and arguments. A missing call may only become certain at the end of the stream. The marker shows when the loss became observable.</p>" +
+        "<h3>Know the source</h3><p>Recordings capture specific parser or SDK versions in isolation. Protocol fixtures exercise event formats. Simulations deliberately drop or merge calls to show how boundaries affect output.</p>" +
         (archive
-          ? "<h3>当前为单文件报告</h3><p>回放、事件和导出案例均可离线使用。若要修改输入或重新分块，请在项目目录运行 <code>python3 -m streamcheck ui --open</code>。</p>"
-          : "<h3>检查自己的数据</h3><p>用“导入数据”载入模型原文或一条完整的响应流。重新分块仅模拟传输边界，无法恢复上游已经遗漏的调用。建议同时提供独立的非流式结果。</p>") +
-        "<h3>快捷键</h3><p><kbd>空格</kbd> 播放或暂停　<kbd>←</kbd> <kbd>→</kbd> 逐块移动　<kbd>⌘ K</kbd> 搜索　<kbd>Esc</kbd> 关闭</p>" +
-        "<h3>导出前检查内容</h3><p>案例和报告包含实际输入、输出和参数。向他人分享前请移除访问凭据和个人数据。</p>",
-      button("cancel", "知道了", "", "btn primary"),
+          ? "<h3>Using an offline report</h3><p>Replay events and export cases here. To edit inputs or change chunk boundaries, run <code>python3 -m streamcheck ui --open</code> from the project folder.</p>"
+          : "<h3>Check your own data</h3><p>Import raw model text or a complete response stream. Include an independent non-streaming response to detect calls that never reached the client.</p>") +
+        "<h3>Keyboard shortcuts</h3><p><kbd>Space</kbd> Play or pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> Step &nbsp; <kbd>" +
+        searchKey +
+        "</kbd> Search &nbsp; <kbd>Esc</kbd> Close</p>" +
+        "<h3>Before you share</h3><p>Cases and reports include raw inputs, outputs and arguments. Remove credentials and personal data before sharing.</p>",
+      button("cancel", "Got it", "", "btn primary"),
     );
   }
   function peersDialog(entries) {
     const sameCuts = entries.every((e) => JSON.stringify(e.report.ends) === JSON.stringify(r().ends));
     const info = sameCuts
-      ? "输入、切点和比较基准相同，可直接查看不同版本的调用结果。"
-      : "输入和比较基准相同，分块边界不同。切点变化也会影响解析结果。";
+      ? "These runs share the same input, chunk boundaries and baseline. Compare the calls produced by each version."
+      : "These runs share the same input and baseline. Their chunk boundaries differ, which can change the result.";
     const list = entries
       .map((item, i) => {
         const row = item.report;
@@ -1407,18 +1448,18 @@
           "</strong><small>" +
           esc(specLabel(row.strategy)) +
           " · " +
-          row.chunks +
-          " 块 · " +
+          countLabel(row.chunks, "chunk") +
+          " · " +
           row.actual.length +
           " / " +
           row.expected.length +
-          " 调用</small>" +
+          " calls</small>" +
           (code ? "<code>" + esc(code) + "</code>" : "") +
           '</span><span class="status ' +
           (row.ok ? "" : "failed") +
           '">' +
           ico(row.ok ? "check" : "fail") +
-          (row.ok ? "通过" : "异常") +
+          (row.ok ? "Passed" : "Failed") +
           "</span>" +
           ico("right") +
           "</button>"
@@ -1426,9 +1467,9 @@
       })
       .join("");
     modal(
-      "同一输入的回放对照",
+      "Compare runs",
       '<div class="notice">' + info + '</div><div class="peers">' + list + "</div>",
-      button("cancel", "关闭"),
+      button("cancel", "Close"),
     );
     document.querySelectorAll("[data-peer]").forEach(
       (el) =>
@@ -1446,12 +1487,12 @@
   function notes() {
     const report = r();
     modal(
-      "案例说明",
+      "Case notes",
       "<h3>" +
         esc(report.name) +
         "</h3><p>" +
-        esc(c().notes || "本次会话导入的数据。") +
-        "</p><h3>运行信息</h3><p>" +
+        esc(c().notes || "Imported in this session.") +
+        "</p><h3>Run details</h3><p>" +
         esc(report.engine) +
         " " +
         esc(report.version) +
@@ -1459,15 +1500,15 @@
         esc(report.protocol || report.format) +
         " · " +
         esc(specLabel(report.strategy)) +
-        "</p><h3>比较依据</h3><p>" +
+        "</p><h3>Baseline</h3><p>" +
         esc(oracle[report.oracle]) +
-        '</p><h3>输入 SHA-256</h3><p class="mono">' +
+        '</p><h3>Input SHA-256</h3><p class="mono">' +
         esc(report.sha256) +
         "</p>" +
         (c().recording
-          ? "<h3>验证范围</h3><p>回放已记录的函数名和参数增量。该记录只对应指定输入、解析器版本与切点。它不代表端到端推理服务的表现。</p>"
+          ? "<h3>Scope</h3><p>This replay uses recorded names and argument deltas for this input, parser version and chunk plan. It covers the parser in isolation.</p>"
           : ""),
-      button("cancel", "关闭"),
+      button("cancel", "Close"),
     );
   }
   function download(blob, suffix) {
@@ -1623,12 +1664,12 @@
   }
   async function init() {
     const dataset = parsePayload(archive ? archive.textContent : await (await fetch("/api/corpus")).text());
-    if (!dataset.entries.length) throw new Error("没有可用的回放记录。");
+    if (!dataset.entries.length) throw new Error("No replays available.");
     data.experiment = dataset.experiment;
     data.entries = dataset.entries;
     $("version").textContent = "v" + dataset.version;
     if (archive) {
-      $("mode").textContent = "离线报告";
+      $("mode").textContent = "Offline report";
       for (const id of ["import", "configure", "exportHtml"]) $(id).hidden = true;
     }
     bind();
@@ -1636,7 +1677,7 @@
   }
   init().catch((e) => {
     $("loading").hidden = false;
-    $("loading").textContent = "加载失败 · " + e.message;
+    $("loading").textContent = "Could not load cases · " + e.message;
     console.error(e);
   });
 })();

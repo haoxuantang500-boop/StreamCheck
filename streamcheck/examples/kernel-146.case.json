@@ -1,10 +1,10 @@
 {
   "schema": "streamcheck/1",
-  "name": "双调用保留 · 1.46",
+  "name": "Separate calls · 1.46",
   "format": "ndjson",
   "parser": "native",
   "strategy": "full",
-  "input": "{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":{\"city\":\"巴黎\"}}}]},\"done\":false}\n{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_time\",\"arguments\":{\"zone\":\"Asia/Tokyo\"}}}]},\"done\":false}\n{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true}\n",
+  "input": "{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":{\"city\":\"Paris\"}}}]},\"done\":false}\n{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_time\",\"arguments\":{\"zone\":\"Asia/Tokyo\"}}}]},\"done\":false}\n{\"model\":\"local\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true}\n",
   "cuts": [
     18,
     36,
@@ -35,7 +35,7 @@
       {
         "name": "get_weather",
         "arguments": {
-          "city": "巴黎"
+          "city": "Paris"
         }
       },
       {
@@ -51,7 +51,7 @@
         "index": 0,
         "name": "get_weather",
         "arguments": {
-          "city": "巴黎"
+          "city": "Paris"
         }
       },
       {
@@ -63,21 +63,21 @@
         }
       }
     ],
-    "fingerprint": "bb5eeaa0b1d6aa5493fbf053a1fb1822af15c10d70238a199365b42575297c25"
+    "fingerprint": "9737d89043c534ec367b2ae72bea074f56d1e6cd38beaf0e32960c2f48560cb9"
   },
-  "notes": "Semantic Kernel 1.46.0 已安装版本实测。仅替换 Ollama 客户端的网络返回值，使用库本身的解析和消息相加逻辑，将流式聚合结果与非流式解析对比。",
+  "notes": "Semantic Kernel 1.46.0 keeps the weather and time calls separate. The input, split points and baseline match the 1.45.0 recording.",
   "source": {
     "category": "recorded",
     "url": "https://github.com/microsoft/semantic-kernel/issues/14614"
   },
   "reproduction": {
-    "streamcheck": "0.1.0",
+    "streamcheck": "0.2.0",
     "engine": "Semantic Kernel · Ollama",
     "version": "1.46.0",
     "strategy": "bytes:18",
     "signature": [],
     "ignore_ids": false,
     "require_baseline": false,
-    "sha256": "fe90b28e8d6e4d415c740d2cd7346bc304fa1cf2171a98902385aff53abee9cb"
+    "sha256": "fe6c5858e382ee27bc261c93e31a38cc58561c0e824d245099146294bea77532"
   }
 }

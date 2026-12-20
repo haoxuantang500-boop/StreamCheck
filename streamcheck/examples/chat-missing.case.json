@@ -1,10 +1,10 @@
 {
   "schema": "streamcheck/1",
-  "name": "服务端少发调用",
+  "name": "Missing upstream call",
   "format": "sse",
   "parser": "native",
   "strategy": "bytes:13",
-  "input": "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_A\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"北京\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+  "input": "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_A\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"London\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
   "expected": [
     {
       "choice": 0,
@@ -12,7 +12,7 @@
       "id": null,
       "name": "get_weather",
       "arguments": {
-        "city": "北京"
+        "city": "London"
       }
     },
     {
@@ -21,11 +21,11 @@
       "id": null,
       "name": "get_weather",
       "arguments": {
-        "city": "上海"
+        "city": "Chicago"
       }
     }
   ],
-  "notes": "提供两条独立基准。录入的 SSE 中只有北京，多次重新分块也无法补回上海。",
+  "notes": "The baseline contains two weather calls. Only London appears in the SSE capture. Changing transport boundaries cannot recover the missing Chicago call.",
   "source": {
     "category": "fixture"
   }

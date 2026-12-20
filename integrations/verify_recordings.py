@@ -28,7 +28,13 @@ def main() -> int:
         (
             args.pinned,
             "pinned.py",
-            ("sglang-weather", "sglang-mixed", "vllm-truncated", "vllm-character"),
+            (
+                "sglang-parallel",
+                "sglang-weather",
+                "sglang-mixed",
+                "vllm-truncated",
+                "vllm-character",
+            ),
         ),
         (args.kernel_145, "semantic.py", ("kernel-145",)),
         (args.kernel_146, "semantic.py", ("kernel-146",)),
@@ -46,7 +52,7 @@ def main() -> int:
             failed += not match
             print(
                 f"{'MATCH' if match else 'CHANGED'}  {slug} · {fresh.engine} {fresh.version} · "
-                f"{len(fresh.plan.ends)} chunks · {len(fresh.out.calls)} calls"
+                f"chunks={len(fresh.plan.ends)} · calls={len(fresh.out.calls)}"
             )
     return int(bool(failed))
 

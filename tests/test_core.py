@@ -50,7 +50,15 @@ def test_case_reproduction_roundtrip():
 
 @pytest.mark.parametrize("strategy", DEFAULT_MATRIX)
 @pytest.mark.parametrize(
-    "slug", ["sglang-weather", "vllm-truncated", "sglang-mixed", "hermes-tags", "vllm-character"]
+    "slug",
+    [
+        "sglang-parallel",
+        "sglang-weather",
+        "vllm-truncated",
+        "sglang-mixed",
+        "hermes-tags",
+        "vllm-character",
+    ],
 )
 def test_reference_matches_full_parse(strategy, slug):
     case = example(slug)

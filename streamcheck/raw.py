@@ -73,7 +73,7 @@ class Scanner:
                 self.out.event(
                     self.end,
                     "drop",
-                    "故障模拟 · 同一分块只读取首个调用",
+                    "Simulation dropped a second call in the same chunk",
                     choice=key[0],
                     index=key[1],
                 )
@@ -173,9 +173,9 @@ class Scanner:
                 "INCOMPLETE_INPUT",
                 "model",
                 self.out.eof,
-                f"模型输出未完整结束 · 解析状态 {self.state}",
+                f"Model output ended in state {self.state} before the call was complete",
             )
         except UnicodeDecodeError:
             raise
         except (ValueError, RecursionError) as exc:
-            self.out.fail("INVALID_INPUT", "model", self.end, f"模型输出解析失败 · {exc}")
+            self.out.fail("INVALID_INPUT", "model", self.end, f"Cannot parse model output · {exc}")

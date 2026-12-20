@@ -29,6 +29,10 @@ from .reports import (
 )
 
 
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}{'' if n == 1 else 's'}"
+
+
 def _reports(p: argparse.ArgumentParser) -> None:
     p.add_argument("--json", metavar="FILE", help="JSON report, or - for stdout")
     p.add_argument("--html", metavar="FILE", type=Path, help="standalone interactive HTML report")
@@ -210,7 +214,8 @@ def _run_checks(args: argparse.Namespace) -> list[Result]:
                 )
                 path = export_repro(best, args.repro)
                 shrink = (
-                    f" · {len(plan.ends)} → {len(best.plan.ends)} chunks, {attempts} trials"
+                    f" · {len(plan.ends)} → {_count(len(best.plan.ends), 'chunk')}, "
+                    f"{_count(attempts, 'trial')}"
                     if attempts
                     else ""
                 )
@@ -245,7 +250,8 @@ def _diff(args: argparse.Namespace) -> int:
         write_text(args.html, html_report([left, right]))
     if args.json != "-":
         print(
-            f"{comparison['status'].upper()}  {len(left.out.calls)} → {len(right.out.calls)} calls"
+            f"{comparison['status'].upper()}  {len(left.out.calls)} → "
+            f"{_count(len(right.out.calls), 'call')}"
         )
         for sign, result in (("-", left), ("+", right)):
             codes = ", ".join(f["code"] for f in result.out.findings) or "PASS"
@@ -289,13 +295,15 @@ def _output(args: argparse.Namespace, results: list[Result], errors: dict[int, s
         for i, r in enumerate(results):
             if args.quiet and (r.ok if checking else i not in errors):
                 continue
-            size = "?" if r.expected is None else str(len(r.expected))
+            calls = _count(len(r.out.calls), "call")
+            if r.expected is not None:
+                calls = f"{len(r.out.calls)}/{_count(len(r.expected), 'call')}"
             spec = r.plan.spec
             if spec == "cuts" and len(r.plan.ends) <= 7:
                 spec += ":" + ",".join(str(n) for n in r.plan.ends[:-1])
             print(
                 f"{'PASS' if r.ok else 'FAIL'}  {r.case.name} · {r.engine} {r.version} · {spec} · "
-                f"{len(r.plan.ends)} chunks · {len(r.out.calls)}/{size} calls · {r.oracle}"
+                f"{_count(len(r.plan.ends), 'chunk')} · {calls} · {r.oracle}"
             )
             for finding in r.out.findings[:8]:
                 print(
@@ -306,7 +314,7 @@ def _output(args: argparse.Namespace, results: list[Result], errors: dict[int, s
                 print(f"      … {r.out.issue_count - 8} more")
         n = len(results)
         failed = sum(not r.ok for r in results)
-        print(f"{n} runs · {n - failed} passed · {failed} with findings")
+        print(f"{_count(n, 'run')} · {n - failed} passed · {failed} with findings")
         if not checking:
             print(f"Verified diagnoses: {n - len(errors)}/{n}")
         elif any(r.oracle == "wire-replay" for r in results):

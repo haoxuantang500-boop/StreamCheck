@@ -1,53 +1,64 @@
-# 内部结构与验收
+# Architecture and test strategy
 
-## 数据流
+StreamCheck answers two questions independently. What calls should this input produce? What did the streaming parser emit as the chunks arrived?
 
 ```text
-原始字节 ──→ 分块计划 ──→ 增量 UTF-8 解码 ──┬──→ 原始文本扫描器
-                                          ├──→ SSE / NDJSON → 提供方事件解析
-                                          └──→ 显式适配器或已保存的增量
-                                                        │
-                                                       归并
-                                                        │
-独立基准 / 完整输入 / 完成快照 ───────────────→ 参数树与调用槽位对比
-                                                        │
-                                  CLI / UI / JSON / JUnit / 复现案例
+Input bytes → Chunk plan → Incremental UTF-8 decoding
+                                      │
+                  ┌───────────────────┼───────────────────┐
+                  ▼                   ▼                   ▼
+           Raw text scanner    SSE / NDJSON frames    Adapter or
+                               and provider events    saved deltas
+                  └───────────────────┼───────────────────┘
+                                      ▼
+                             Assemble by (choice, index)
+                                      │
+Baseline or final snapshot ──────→ Compare calls and JSON fields
+                                      │
+                                      ▼
+                          CLI · Browser · JSON · JUnit · Repro
 ```
 
-| 模块 | 责任 |
+## Modules
+
+| Module | Responsibility |
 | --- | --- |
-| [model.py](../streamcheck/model.py) | 严格 JSON 解码、案例反序列化、协议探测、非流式响应归一化 |
-| [chunks.py](../streamcheck/chunks.py) | 确定性分区、保留断开的 UTF-8 前缀、二分定位字节所在分块 |
-| [raw.py](../streamcheck/raw.py) | 一次性完整解析和独立的逐字符有限状态机 |
-| [wire.py](../streamcheck/wire.py) | 解码后的行和帧、提供方生命周期、结束信号与快照 |
-| [inspect.py](../streamcheck/inspect.py) | 单独保存每个槽位的片段，结束后拼接并生成字段级诊断 |
-| [adapter.py](../streamcheck/adapter.py) | 本地脚本协议、录制指纹与固定证据回放 |
-| [engine.py](../streamcheck/engine.py) | 选择比较依据、执行回放、限制试验次数的切点缩减 |
-| [compare.py](../streamcheck/compare.py) | 两次运行的可比性和诊断变化 |
-| [reports.py](../streamcheck/reports.py) | 案例库、JUnit、独立报告、可运行测试与扩展实验 |
-| [server.py](../streamcheck/server.py) | 本机回环服务、固定资源路由、数据输入与大小边界 |
-| [static/](../streamcheck/static) | 原生浏览器时间线、调用对比、事件列表与输入定位 |
+| [model.py](../streamcheck/model.py) | Decode strict JSON, load cases, infer the format and normalize non-streaming responses. |
+| [chunks.py](../streamcheck/chunks.py) | Partition bytes deterministically, buffer split UTF-8 sequences and map offsets to chunks by binary search. |
+| [raw.py](../streamcheck/raw.py) | Parse complete inputs and scan streaming text with an independent state machine. |
+| [wire.py](../streamcheck/wire.py) | Frame decoded lines, track provider events and validate terminators and completion snapshots. |
+| [inspect.py](../streamcheck/inspect.py) | Collect fragments by call, assemble arguments and report differences at individual fields. |
+| [adapter.py](../streamcheck/adapter.py) | Run explicitly selected local scripts and replay recordings with boundary fingerprints. |
+| [engine.py](../streamcheck/engine.py) | Choose a baseline, run a replay and minimize chunk boundaries within a trial budget. |
+| [compare.py](../streamcheck/compare.py) | Check whether two runs are comparable and identify changes in their diagnostics. |
+| [reports.py](../streamcheck/reports.py) | Load the corpus and experiments, build HTML and JUnit reports and generate regression tests. |
+| [server.py](../streamcheck/server.py) | Serve local resources and validate incoming requests and size limits. |
+| [static/](../streamcheck/static) | Render the timeline, call comparison, events and source highlights in the browser. |
 
-## 关键不变量
+## Invariants
 
-1. 分块改变边界，不改变内容。把增量解码后的所有片段拼回去，必须还原有效输入。遇到坏字节时保留它之前的完整前缀，并报告原始偏移。
-2. 原始文本扫描器有标签搜索、根值、对象、分隔符、标签闭合和结束等状态。对象内部维护括号栈、引号和转义位，只有在字符串之外的定界符才能关闭对象。独立的完整输入路径使用标准 JSON 解码器，不复用流式扫描状态。
-3. 事件边界与传输切点分开处理。SSE 的空行才触发派发，先拼多行 data，再解释提供方事件。截断的最后一帧不会被当作完整事件悄悄接受。
-4. 工具调用的定位键为 `(choice, index)`。同名不意味着同一次调用。归并期间只积累片段，在结束时统一解析 JSON。尽量保留原始片段供检查。外部完成快照只用于交叉验证。
-5. 参数按对象、数组和标量递归比较。类型检查先于 Python 相等比较，因此 `true` 与 `1` 会产生类型差异。索引、参数路径和错误代码进入诊断签名。
-6. 缩减器先尝试删除全部内部切点，再逐步细分删除区间。每次重建解析器并重放相同字节，仅保留签名相同的结果。默认至多 64 次试验，外部实测必须提供可执行适配器。
+1. **Preserve the bytes.** A partition changes only the cut points. Concatenating decoded fragments must reconstruct any valid input. On malformed UTF-8, keep the valid prefix and report the original byte offset.
+2. **Keep the two parsing paths independent.** The streaming scanner tracks tags, the root value, open objects, delimiters, closing tags and the end of input. A bracket stack and separate quote and escape flags prevent braces in strings from closing a call. The batch path uses the standard JSON decoder independently of scanner state.
+3. **Separate transport from framing.** A network chunk may contain a partial event or several events. An empty line dispatches an SSE event. Join its `data` lines before interpreting the provider payload. Report a truncated final frame.
+4. **Identify calls by `(choice, index)`.** Multiple calls can share a name. Append deltas only to their own slot, then parse the assembled argument JSON. Keep the fragments for inspection and cross-check final snapshots separately.
+5. **Compare types before values.** Walk objects, arrays and scalars recursively. Python considers `True == 1`, but the two JSON values have different types. Diagnostic signatures include the code, choice, index and field path.
+6. **Minimize the partition.** First try removing all interior cuts. If the signature changes, remove smaller groups of cuts. Each trial starts with a fresh parser and the original bytes. The default budget is 64 attempts. Changing an upstream recording requires a live adapter.
 
-## 开销和约束
+## Cost and limits
 
-内置路径按顺序扫描输入。字节偏移到分块编号通过二分查询。每次保存原始输入、分块边界、调用片段、有限事件预览和诊断，内存随输入与分块数增长。核心是离线调试工具，不提供无限长度流的恒定内存处理。单切点穷举需要对每个切点重跑一次，成本随输入长度呈二次增长。外部实现的解析开销和进程启动时间由适配器决定。
+The native path scans the input in order and looks up chunk numbers by binary search. Replay retains the original bytes, cut positions, call fragments, capped event previews and findings. Memory grows with input size and chunk count. The tool targets finite captures. Trying every single cut reruns the parser once per candidate and takes quadratic time for a linear parser. Adapter cost also includes process startup and the upstream implementation.
 
-本地服务只提供白名单静态资源和数据端点，检查 Host 与 Origin，拒绝非 JSON 提交。报告内嵌的数据对 HTML 控制字符进行转义，表格和源文本以转义文本显示。案例数据不会被当作脚本执行。服务没有鉴权与传输加密，仅用于个人本机工作台，请勿将端口代理到公网。
+The loopback service exposes a fixed set of routes, checks Host and Origin and accepts only JSON submissions. Standalone reports escape HTML-sensitive characters in embedded data. The UI renders captured values as text. The local service has no authentication or TLS. Keep it on the local machine and avoid exposing the port through a public proxy.
 
-## 测试策略
+## Tests
 
-- `test_core.py` 覆盖多字节、嵌套、字符串转义、工具重复、类型差异、损坏输入、所有单切点与随机嵌套参数。
-- `test_wire.py` 覆盖协议状态、乱序交错、帧截断和两层独立分片。Hypothesis 会同时改变工具参数增量宽度和底层传输分块。
-- `test_compare.py` 检查版本对照、误合并推断的反例、缺失调用的原文区间和 114 次实测。
-- `test_cli.py` 通过真实子进程检查错误码、录制回放、适配器超时、JSON Schema、JUnit 和自动生成的单元测试。
-- `test_server.py` 通过回环 HTTP 请求检查静态资源边界、提交校验和报告下载。
-- `ui_smoke.py` 在真实 Chromium 浏览器中导入、回放、改变策略、运行分块实验、下载、重新打开离线报告，并检查不同视口和特殊字符的展示。
+| Suite | Coverage |
+| --- | --- |
+| [test_core.py](../tests/test_core.py) | Multibyte characters, nested objects, escapes, repeated names, type changes, malformed inputs, exhaustive single cuts and randomized arguments |
+| [test_wire.py](../tests/test_wire.py) | Protocol lifecycles, interleaving, truncated frames and independent variation of argument delta widths and transport chunks with Hypothesis |
+| [test_compare.py](../tests/test_compare.py) | SDK comparisons, counterexamples for merge detection, missing-call byte ranges and all 114 xLAM runs |
+| [test_cli.py](../tests/test_cli.py) | Subprocess exit codes, saved replays, adapter timeouts, JSON Schema, JUnit and generated tests |
+| [test_server.py](../tests/test_server.py) | Loopback requests, static resource boundaries, input validation and report downloads |
+| [ui_smoke.py](../tests/ui_smoke.py) | Browser import, replay, strategy changes, experiments, report downloads and reopening, mobile layouts and special characters |
+
+See [validation](validation.md) for the commands and measured results.

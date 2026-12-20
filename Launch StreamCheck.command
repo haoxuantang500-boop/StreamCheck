@@ -10,5 +10,5 @@ for executable in python3 /usr/local/bin/python3 /opt/homebrew/bin/python3 /Libr
     exec "$executable" -E -s -m streamcheck ui --open
   fi
 done
-printf '%s\n' 'StreamCheck 需要 Python 3.10 或以上版本。请先安装 Python，或直接打开配套的离线 HTML 报告。'
+printf '%s\n' 'StreamCheck requires Python 3.10 or later. Install Python or open the standalone HTML report.'
 exit 1

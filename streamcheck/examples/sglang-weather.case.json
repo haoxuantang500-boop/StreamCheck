@@ -1,6 +1,6 @@
 {
   "schema": "streamcheck/1",
-  "name": "并行天气查询",
+  "name": "UTF-8 city names",
   "format": "mistral",
   "parser": "native",
   "strategy": "full",
@@ -60,13 +60,13 @@
     ],
     "fingerprint": "76079de2663f2c7f3a206377cf691a2640bd5902d334f13dd6b62cb77a3c722d"
   },
-  "notes": "SGLang MistralDetector 解析器隔离实测。每块 5 个字符，完整解析返回北京和上海，流式路径仅返回北京。",
+  "notes": "The same parser receives the Chinese names for Beijing and Shanghai. This 129-byte input contains 121 Unicode code points. The second call closes in chunk 24 and is still missing when the stream ends in chunk 25.",
   "source": {
     "category": "recorded",
     "url": "https://github.com/sgl-project/sglang/issues/57813"
   },
   "reproduction": {
-    "streamcheck": "0.1.0",
+    "streamcheck": "0.2.0",
     "engine": "SGLang · MistralDetector",
     "version": "937059aa24",
     "strategy": "chars:5",

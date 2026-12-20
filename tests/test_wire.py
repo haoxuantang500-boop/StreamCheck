@@ -218,8 +218,8 @@ def test_claude_truncation_and_order():
 def test_no_delta_repair_from_final_snapshot():
     result = analyze(example("responses-final"))
     assert result.oracle == "final-output"
-    assert result.expected[0]["arguments"] == {"city": "巴黎"}
-    assert result.out.calls[0]["raw"] == '{"city":"巴'
+    assert result.expected[0]["arguments"] == {"city": "Paris"}
+    assert result.out.calls[0]["raw"] == '{"city":"Pa'
     assert result.out.calls[0]["arguments"] is None
     assert [x[0] for x in result.signature] == ["INVALID_ARGUMENTS", "SNAPSHOT_MISMATCH"]
 

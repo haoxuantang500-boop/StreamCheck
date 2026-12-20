@@ -132,18 +132,21 @@ def xlam_experiment() -> list[Obj]:
         spec = row["strategy"]
         plan = Plan.make(seed.data, spec)
         if spec.startswith("chars:"):
-            label = f"每块 {spec.split(':')[1]} 字符"
+            label = f"{spec.split(':')[1]} char{'s' if spec != 'chars:1' else ''} per chunk"
         elif spec == "full":
-            label = "完整输入"
+            label = "Single chunk"
         else:
-            label = f"切点 {spec.split(':')[1]} B"
+            label = f"Split at byte {spec.split(':')[1]}"
         trial = replace(
             seed,
             name=f"xLAM · {label}",
             cuts=list(plan.ends[:-1]),
             recording=row["recording"],
             reproduction={"strategy": plan.spec},
-            notes=f"解析器隔离实测，{label}。该输入为 57 字节 ASCII，字符宽度不等同于 token 数。",
+            notes=(
+                f"Isolated parser run · {label}. The input is 57 ASCII bytes. "
+                "Widths count Unicode characters. Token counts can differ."
+            ),
         )
         entries.append({"spec": spec, "entry": entry(analyze(trial), f"experiment-{i}")})
     return entries

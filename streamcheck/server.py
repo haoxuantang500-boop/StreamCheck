@@ -36,7 +36,7 @@ def _case(request: Obj) -> Case:
     if "expectedText" in request:
         case.expected = normalize(loads(string(request["expectedText"], "expectedText")))
     if len(case.data) > MAX_WEB_INPUT:
-        raise ValueError("浏览器单次回放上限为 512 KiB，更大的文件请用命令行")
+        raise ValueError("The browser accepts inputs up to 512 KiB. For larger files, use the CLI.")
     return case
 
 
@@ -49,7 +49,9 @@ def process(path: str, request: Obj) -> bytes:
     }
     if path == "/api/matrix":
         if case.recording is not None:
-            raise ValueError("实测记录绑定固定切点，请先切换到内置解析器")
+            raise ValueError(
+                "Recordings have fixed chunk boundaries. Switch to the reference parser first."
+            )
         return _json(
             {
                 "runs": [
@@ -63,7 +65,7 @@ def process(path: str, request: Obj) -> bytes:
         return html_report([result]).encode("utf-8")
     if path == "/api/minimize":
         if len(case.data) > 64 * 1024:
-            raise ValueError("浏览器中缩减切点的上限为 64 KiB")
+            raise ValueError("The browser can minimize inputs up to 64 KiB")
         best, trials = minimize(result, budget=36)
         return _json({"entry": entry(best, "custom"), "trials": trials})
     return _json(entry(result, "custom"))
@@ -172,7 +174,8 @@ def serve(port: int, open_browser: bool = False) -> None:
     with create_server(port) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(
-            f"StreamCheck {__version__}  ·  {url}\n本地离线回放。按 Ctrl+C 关闭服务。", flush=True
+            f"StreamCheck {__version__}  ·  {url}\nLocal replay is ready. Press Ctrl+C to stop the server.",
+            flush=True,
         )
         if open_browser:
             webbrowser.open(url)

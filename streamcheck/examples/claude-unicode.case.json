@@ -1,10 +1,10 @@
 {
   "schema": "streamcheck/1",
-  "name": "多字节与转义",
+  "name": "UTF-8 and escapes",
   "format": "sse",
   "parser": "native",
   "strategy": "bytes:11",
-  "input": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"role\":\"assistant\"}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"name\":\"send_note\",\"id\":\"tool_01\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"note\\\":\\\"天\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"气 ☀️，他说\\\\\\\"晴\\\\\\\"\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+  "input": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"role\":\"assistant\"}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"name\":\"send_note\",\"id\":\"tool_01\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"note\\\":\\\"天\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"气 ☀️, forecast \\\\\\\"clear\\\\\\\"\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
   "expected": [
     {
       "choice": 0,
@@ -12,11 +12,11 @@
       "id": null,
       "name": "send_note",
       "arguments": {
-        "note": "天气 ☀️，他说\"晴\""
+        "note": "天气 ☀️, forecast \"clear\""
       }
     }
   ],
-  "notes": "Claude Messages 风格的 input_json_delta，覆盖中文、表情、引号转义和不对齐的 UTF-8 字节。",
+  "notes": "Claude Messages partial JSON spans events. A Chinese phrase, emoji and escaped quotes exercise UTF-8 decoding and JSON assembly across byte boundaries.",
   "source": {
     "category": "fixture"
   }

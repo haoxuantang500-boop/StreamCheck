@@ -127,7 +127,13 @@ class Inspector:
         slot = self.slots.setdefault(key, Slot(end, end))
         fields = {"choice": choice, "index": index}
         if complete and slot.count:
-            self.fail("DUPLICATE_CALL", "assembly", end, "同一调用位置收到多条完整记录", **fields)
+            self.fail(
+                "DUPLICATE_CALL",
+                "assembly",
+                end,
+                "Received multiple complete calls at the same index",
+                **fields,
+            )
             return
         if id:
             owner = self.ids.setdefault((choice, id), index)
@@ -136,7 +142,7 @@ class Inspector:
                     "ID_REUSED",
                     "assembly",
                     end,
-                    f"调用 ID 同时出现在 #{owner} 和 #{index}",
+                    f"Calls #{owner} and #{index} share an ID",
                     **fields,
                 )
             if slot.ident and slot.ident != id:
@@ -144,7 +150,7 @@ class Inspector:
                     "ID_CONFLICT",
                     "assembly",
                     end,
-                    "同一位置的调用 ID 发生变化，可能存在错误合并",
+                    "The call ID changed at the same index. Check for merged calls.",
                     **fields,
                 )
             else:
@@ -169,14 +175,14 @@ class Inspector:
             name, raw = "".join(slot.name), "".join(slot.args)
             fields = {"choice": choice, "index": index}
             if not name.strip():
-                self.fail("MISSING_NAME", "assembly", slot.end, "缺少函数名", **fields)
+                self.fail("MISSING_NAME", "assembly", slot.end, "Missing function name", **fields)
             args = None
             if not raw.strip():
                 self.fail(
                     "MISSING_ARGUMENTS",
                     "arguments",
                     slot.end,
-                    "未收到参数 JSON，空参数应为 {}",
+                    "No arguments arrived. Use {} for an empty argument object.",
                     **fields,
                 )
             else:
@@ -187,7 +193,7 @@ class Inspector:
                         "INVALID_ARGUMENTS",
                         "arguments",
                         slot.end,
-                        f"参数 JSON 无法解析，第 {exc.pos + 1} 个字符附近 · {exc.msg}",
+                        f"Invalid argument JSON at character {exc.pos + 1} · {exc.msg}",
                         offset=exc.pos,
                         actual=raw[:240],
                         **fields,
@@ -197,7 +203,7 @@ class Inspector:
                         "INVALID_ARGUMENTS",
                         "arguments",
                         slot.end,
-                        f"参数 JSON 无效 · {exc}",
+                        f"Invalid argument JSON · {exc}",
                         actual=raw[:240],
                         **fields,
                     )
@@ -224,7 +230,7 @@ class Inspector:
                 "ARGUMENT_TYPE",
                 "comparison",
                 end,
-                f"参数类型改变 · {path or '/'} · {json_type(a)} → {json_type(b)}",
+                f"Argument type changed · {path or '/'} · {json_type(a)} → {json_type(b)}",
                 expected=preview(a),
                 actual=preview(b),
                 **detail,
@@ -241,7 +247,7 @@ class Inspector:
                         "EXTRA_ARGUMENT",
                         "comparison",
                         end,
-                        f"多出参数 · {sub}",
+                        f"Unexpected argument at {sub}",
                         actual=preview(right[k]),
                         **{**detail, "path": sub},
                     )
@@ -250,7 +256,7 @@ class Inspector:
                         "MISSING_ARGUMENT",
                         "comparison",
                         end,
-                        f"缺少参数 · {sub}",
+                        f"Missing argument at {sub}",
                         expected=preview(left[k]),
                         **{**detail, "path": sub},
                     )
@@ -261,7 +267,7 @@ class Inspector:
                 "ARGUMENT_VALUE",
                 "comparison",
                 end,
-                f"参数值改变 · {path or '/'}",
+                f"Argument value changed at {path or '/'}",
                 expected=preview(a),
                 actual=preview(b),
                 **detail,
@@ -292,7 +298,8 @@ class Inspector:
                     "POSSIBLE_MERGE",
                     "comparison",
                     self.eof,
-                    f"调用 #{key[1]} 的多余字段恰好等于缺失调用 #{matches[0]} 的参数，疑似误合并",
+                    f"Extra fields in call #{key[1]} match the arguments of missing "
+                    f"call #{matches[0]}. Check for a merge.",
                     choice=key[0],
                     index=key[1],
                     missing_index=matches[0],
@@ -311,7 +318,7 @@ class Inspector:
                     "MISSING_CALL",
                     "comparison",
                     where,
-                    f"未收到第 {key[1] + 1} 个工具调用 {item['name']}",
+                    f"Missing call #{key[1]} · {item['name']}",
                     **fields,
                     expected=preview(item["arguments"]),
                     evidence="discard" if key in self.dropped else "eof",
@@ -327,7 +334,7 @@ class Inspector:
                     "ID_MISMATCH",
                     "comparison",
                     end,
-                    "调用 ID 与基准不一致",
+                    "Call ID differs from the baseline",
                     expected=item["id"],
                     actual=other["id"],
                     **fields,
@@ -337,7 +344,7 @@ class Inspector:
                     "NAME_MISMATCH",
                     "comparison",
                     end,
-                    "函数名与基准不一致",
+                    "Function name differs from the baseline",
                     expected=item["name"],
                     actual=other["name"],
                     **fields,
@@ -350,7 +357,7 @@ class Inspector:
                     "EXTRA_CALL",
                     "comparison",
                     item["end"],
-                    f"多出调用 {item['name']}",
+                    f"Unexpected call · {item['name']}",
                     choice=key[0],
                     index=key[1],
                 )

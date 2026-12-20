@@ -1,7 +1,7 @@
 [
   {
-    "id": "sglang-weather",
-    "name": "并行天气查询",
+    "id": "sglang-parallel",
+    "name": "Parallel weather calls",
     "category": "recorded",
     "format": "mistral",
     "codes": [
@@ -10,7 +10,7 @@
   },
   {
     "id": "vllm-truncated",
-    "name": "工具参数截断",
+    "name": "Truncated arguments",
     "category": "recorded",
     "format": "json",
     "codes": [
@@ -19,14 +19,14 @@
   },
   {
     "id": "vllm-character",
-    "name": "单字符对照",
+    "name": "One character at a time",
     "category": "recorded",
     "format": "json",
     "codes": []
   },
   {
     "id": "sglang-mixed",
-    "name": "天气与计算器",
+    "name": "Weather and math",
     "category": "recorded",
     "format": "mistral",
     "codes": [
@@ -35,7 +35,7 @@
   },
   {
     "id": "kernel-145",
-    "name": "调用误合并 · 1.45",
+    "name": "Merged calls · 1.45",
     "category": "recorded",
     "format": "ndjson",
     "codes": [
@@ -46,21 +46,30 @@
   },
   {
     "id": "kernel-146",
-    "name": "双调用保留 · 1.46",
+    "name": "Separate calls · 1.46",
     "category": "recorded",
     "format": "ndjson",
     "codes": []
   },
   {
+    "id": "sglang-weather",
+    "name": "UTF-8 city names",
+    "category": "recorded",
+    "format": "mistral",
+    "codes": [
+      "MISSING_CALL"
+    ]
+  },
+  {
     "id": "chat-parallel",
-    "name": "交错的并行增量",
+    "name": "Interleaved calls",
     "category": "fixture",
     "format": "sse",
     "codes": []
   },
   {
     "id": "chat-missing",
-    "name": "服务端少发调用",
+    "name": "Missing upstream call",
     "category": "fixture",
     "format": "sse",
     "codes": [
@@ -69,7 +78,7 @@
   },
   {
     "id": "chat-drift",
-    "name": "参数类型漂移",
+    "name": "Argument type drift",
     "category": "fixture",
     "format": "sse",
     "codes": [
@@ -79,14 +88,14 @@
   },
   {
     "id": "claude-unicode",
-    "name": "多字节与转义",
+    "name": "UTF-8 and escapes",
     "category": "fixture",
     "format": "sse",
     "codes": []
   },
   {
     "id": "responses-final",
-    "name": "结束快照不一致",
+    "name": "Snapshot mismatch",
     "category": "fixture",
     "format": "sse",
     "codes": [
@@ -96,7 +105,7 @@
   },
   {
     "id": "ollama-merge",
-    "name": "并行调用误合并",
+    "name": "Forced merge",
     "category": "simulation",
     "format": "ndjson",
     "codes": [
@@ -107,7 +116,7 @@
   },
   {
     "id": "single-callback",
-    "name": "同块第二个调用丢失",
+    "name": "Dropped second call",
     "category": "simulation",
     "format": "mistral",
     "codes": [
@@ -116,14 +125,14 @@
   },
   {
     "id": "hermes-tags",
-    "name": "标签与嵌套参数",
+    "name": "Nested arguments",
     "category": "fixture",
     "format": "hermes",
     "codes": []
   },
   {
     "id": "ollama-indexless",
-    "name": "无索引独立调用",
+    "name": "Calls without indices",
     "category": "fixture",
     "format": "ndjson",
     "codes": []

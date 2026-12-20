@@ -1,6 +1,6 @@
 {
   "schema": "streamcheck/1",
-  "name": "工具参数截断",
+  "name": "Truncated arguments",
   "format": "json",
   "parser": "native",
   "strategy": "full",
@@ -33,13 +33,13 @@
     ],
     "fingerprint": "d786818f18ae01ba974c2fb9a0675353f121e7e3097f0e120d509a98d4de71a1"
   },
-  "notes": "vLLM xLAM 解析器隔离实测。每块 16 个字符，最后的参数输出停在左花括号。",
+  "notes": "The isolated vLLM xLAM parser processes 16 characters per chunk. It emits the function name and an opening brace, then stops producing arguments.",
   "source": {
     "category": "recorded",
     "url": "https://github.com/vllm-project/vllm/issues/73621"
   },
   "reproduction": {
-    "streamcheck": "0.1.0",
+    "streamcheck": "0.2.0",
     "engine": "vLLM · xLAMToolParser",
     "version": "v0.34.0",
     "strategy": "chars:16",

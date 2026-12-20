@@ -1,6 +1,6 @@
 {
   "schema": "streamcheck/1",
-  "name": "天气与计算器",
+  "name": "Weather and math",
   "format": "mistral",
   "parser": "native",
   "strategy": "full",
@@ -35,13 +35,13 @@
     ],
     "fingerprint": "3255527c1bd7081e5989a99171f1a2007f0b4361bfeefccce8b0abe72da556a9"
   },
-  "notes": "按 SGLang #57813 所列的两种函数构造输入，在固定提交隔离实测，整段传给流式接口。",
+  "notes": "A weather lookup and a calculation share a single streaming callback. This isolated SGLang recording follows the two-function scenario in issue #57813.",
   "source": {
     "category": "recorded",
     "url": "https://github.com/sgl-project/sglang/issues/57813"
   },
   "reproduction": {
-    "streamcheck": "0.1.0",
+    "streamcheck": "0.2.0",
     "engine": "SGLang · MistralDetector",
     "version": "937059aa24",
     "strategy": "full",

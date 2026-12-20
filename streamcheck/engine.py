@@ -90,7 +90,8 @@ class Result:
             )
             case.source = {**case.source, "category": category}
             case.notes = (
-                f"使用相同输入重新回放 · {self.engine} {self.version} · {len(self.plan.ends)} 块。"
+                f"Replayed the same input in {len(self.plan.ends)} "
+                f"chunk{'s' if len(self.plan.ends) != 1 else ''} with {self.engine} {self.version}."
             )
         value = case.as_dict()
         value["reproduction"] = {
@@ -175,7 +176,9 @@ def analyze(
                 out.event(
                     end,
                     "source",
-                    "流中已收到调用" if is_wire else "原始输出中调用对象已闭合",
+                    "Call received in the stream"
+                    if is_wire
+                    else "Call object closed in the raw output",
                     choice=choice,
                     index=index,
                 )
@@ -190,7 +193,9 @@ def analyze(
                     expected = normalize({"output": wire.final_output})
                     oracle = "final-output"
                 except ValueError as exc:
-                    out.fail("INVALID_BASELINE", "protocol", out.eof, f"最终输出无效 · {exc}")
+                    out.fail(
+                        "INVALID_BASELINE", "protocol", out.eof, f"Invalid final output · {exc}"
+                    )
             if expected is None:
                 # Tests packetization only. This cannot infer calls missing upstream.
                 ref = Inspector(Plan.make(case.data, "full"), trace=False)
@@ -210,14 +215,24 @@ def analyze(
             "INVALID_UTF8",
             "decode",
             min(out.eof, exc.start + 1),
-            f"无效 UTF-8 · 从字节偏移 {exc.start} 开始",
+            f"Invalid UTF-8 at byte offset {exc.start}",
             offset=exc.start,
         )
     out.finish()
     if expected is None and not out.findings:
-        out.fail("INVALID_BASELINE", "comparison", out.eof, "无法建立完整输入基准")
+        out.fail(
+            "INVALID_BASELINE",
+            "comparison",
+            out.eof,
+            "Cannot establish a baseline from the full input",
+        )
     if require_baseline and oracle in ("none", "wire-replay"):
-        out.fail("BASELINE_REQUIRED", "comparison", out.eof, "需要独立基准才能判断上游是否漏发调用")
+        out.fail(
+            "BASELINE_REQUIRED",
+            "comparison",
+            out.eof,
+            "Provide a baseline to detect calls omitted upstream",
+        )
     if expected is not None:
         out.compare(expected, ignore_ids=ignore_ids)
     out.events.sort(key=lambda e: e["end"])

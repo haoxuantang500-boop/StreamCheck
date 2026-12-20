@@ -1,6 +1,6 @@
 {
   "schema": "streamcheck/1",
-  "name": "参数类型漂移",
+  "name": "Argument type drift",
   "format": "sse",
   "parser": "native",
   "strategy": "random:19:42",
@@ -19,7 +19,7 @@
       }
     }
   ],
-  "notes": "受 SGLang #35564 启发的合成样例。数字变成字符串，布尔值变成整数。",
+  "notes": "A synthetic example inspired by SGLang #35564. The retry count changes from an integer to a string and the debug flag from a boolean to an integer.",
   "source": {
     "category": "fixture",
     "url": "https://github.com/sgl-project/sglang/issues/35564"
