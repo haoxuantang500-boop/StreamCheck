@@ -2,17 +2,24 @@
 
 [![StreamCheck tests](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/haoxuantang500-boop/StreamCheck/actions/workflows/tests.yml)
 
-**Replay streaming LLM tool calls offline. Trace an incorrect argument to its original bytes and find which chunk boundaries change the result.**
+**Debug streaming LLM tool calls.** Replay a captured response, trace a bad argument to its original bytes and turn a failure into a regression test.
 
-A model emits two weather calls, one for London and one for Chicago. The client receives only London. StreamCheck lets you step through the bytes, compare each call with the non-streaming result and save a failing case as a regression test.
+**[Open the interactive demo →](https://haoxuantang500-boop.github.io/StreamCheck/)** · [Download the offline report](https://github.com/haoxuantang500-boop/StreamCheck/releases/latest/download/StreamCheck-report.html) · [Connect a parser](integrations/README.md)
 
-[Download the offline demo](https://github.com/haoxuantang500-boop/StreamCheck/releases/latest/download/StreamCheck-report.html) · [Explore the experiments](docs/experiments.md) · [Connect a parser](integrations/README.md)
+The first recording contains two weather calls. The batch parser returns London and Chicago. The stream only returns London. Select **Show in source** to see the Chicago call in the original input.
 
-![StreamCheck confirms a known failure in a demo recording. The Chicago weather call is missing when the SGLang stream ends at chunk 25.](docs/overview.png)
+<a href="https://haoxuantang500-boop.github.io/StreamCheck/#sglang-parallel">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="demo/preview.png">
+    <img src="docs/streamcheck.gif" alt="Replay 25 SGLang chunks. London matches, Chicago is missing, and Show in source highlights Chicago in the original input." width="1200">
+  </picture>
+</a>
+
+**Try a recording** · [Find the missing call](https://haoxuantang500-boop.github.io/StreamCheck/#sglang-parallel?tab=source&origin=0) · [Inspect a vLLM split](https://haoxuantang500-boop.github.io/StreamCheck/#xlam/cuts/48) · [Compare two SDK releases](https://haoxuantang500-boop.github.io/StreamCheck/#kernel-145) · [Static screenshot](docs/overview.png)
 
 ## Quick start
 
-Open the downloaded HTML file in a browser. The first case has a blue **Known failure demo** badge. The green **Demo · Known failure reproduced** message confirms that StreamCheck detected the expected issue. The red **Missing** label shows which call the recorded parser lost.
+The [browser demo](https://haoxuantang500-boop.github.io/StreamCheck/) runs 18 bundled cases without installation or an API key. Use **Copy link** to share a case, chunk and highlighted source. The downloaded HTML works offline. A blue **Known failure demo** badge identifies a known issue in a bundled example. The green **Demo · Known failure reproduced** message confirms that StreamCheck detected it.
 
 To import your own data or run new experiments, start the local app with **Python 3.10+**. The core uses only the standard library. You can work offline without a GPU, model weights or API keys.
 
@@ -24,11 +31,11 @@ python3 -m streamcheck ui --open
 
 On macOS, you can also double-click **Launch StreamCheck.command** in the extracted project. The server listens on a free loopback port. Press `Ctrl+C` to stop it. Export imported cases before refreshing the page.
 
-### Try the offline demo
+### Try the browser or offline demo
 
 1. Open **Parallel weather calls**. Select **Show in source** to highlight the Chicago object. Its last byte arrives in chunk 24. The stream ends in chunk 25 without a matching call.
 2. Use the arrow keys to step through chunks or press Space to play and pause. **Events** shows which updates the parser emitted.
-3. Open **Split argument value** and select **Trace value**. Both interleaved calls emitted `KB-140`. Only the first should have emitted `KB-104`. Step through the three highlighted fragments of `/items/0/sku` in chunks 7, 20 and 25. The red marker at chunk 26 shows when the event was dispatched.
+3. Open [Split argument value](https://haoxuantang500-boop.github.io/StreamCheck/#chat-split-value) and select **Trace value**. Both interleaved calls emitted `KB-140`. Only the first should have emitted `KB-104`. Step through the three highlighted fragments of `/items/0/sku` in chunks 7, 20 and 25. The red marker at chunk 26 shows when the event was dispatched.
 4. Open **Truncated arguments** and select **Chunk experiment**. Compare widths 16 and 1 on the same 57-byte input. Then choose **Single splits** and select 48 to replay a two-chunk failure.
 5. Open **Merged calls · 1.45** and select **Compare runs** to inspect the same input under two Semantic Kernel releases.
 
@@ -92,7 +99,7 @@ Repeat `-s` to try several strategies. A recording preserves its original bounda
 
 ### Find the first split that changes a diagnosis
 
-In the local app, open **Dropped second call** and choose **Test chunking → Scan all byte splits**. In the offline demo, choose **Split scan**. Select byte 65, then 66. The simulated parser drops the second call at 65 and returns both at 66. [See why the result changes](docs/experiments.md#scan-every-single-split).
+In the local app, open **Dropped second call** and choose **Test chunking → Scan all byte splits**. In the browser or offline demo, choose **Split scan**. The simulated parser drops the second call at [byte 65](https://haoxuantang500-boop.github.io/StreamCheck/#single-callback/split/65) and returns both at [byte 66](https://haoxuantang500-boop.github.io/StreamCheck/#single-callback/split/66). [See why the result changes](docs/experiments.md#scan-every-single-split).
 
 ```bash
 python3 -m streamcheck check --example single-callback --sweep \
@@ -131,8 +138,8 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
 python -m pytest -q --cov=streamcheck --cov-fail-under=90
-ruff check streamcheck tests integrations
-ruff format --check streamcheck tests integrations
+ruff check streamcheck tests integrations demo
+ruff format --check streamcheck tests integrations demo
 mypy streamcheck
 ```
 
@@ -142,8 +149,12 @@ Run the browser checks separately. Set `STREAMCHECK_BROWSER=chrome` to use an in
 python -m pip install playwright
 python -m playwright install chromium
 python -m tests.ui_smoke
+python -m demo.build
+python -m tests.demo_smoke
 ```
 
 [GitHub Actions](.github/workflows/tests.yml) tests Python 3.10–3.14 on pushes, pull requests and manual dispatches. It builds the distribution, checks the browser app and uploads JUnit XML, JSON and the offline report. Open `corpus.json` for field locations or `splits.json` for the reference parser's UTF-8 split scan.
+
+To preview the same static site that GitHub Pages serves, run `python3 -m demo.build` and then `python3 -m http.server 8000 --bind 127.0.0.1 --directory artifacts/site`. Open `http://127.0.0.1:8000/`. The build reads the bundled library only. GitHub Actions deploys the tested site on successful pushes to `main`.
 
 [Formats and API](docs/format.md) · [Experiments](docs/experiments.md) · [Integrations](integrations/README.md) · [Architecture](docs/architecture.md) · [Validation](docs/validation.md)

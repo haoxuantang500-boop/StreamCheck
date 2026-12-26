@@ -231,6 +231,20 @@ h2 {
 .top-actions {
   gap: 12px;
 }
+#repository {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+}
+#repository .ico {
+  width: 15px;
+}
+@media (max-width: 375px) {
+  #repository [data-icon] {
+    display: none;
+  }
+}
 .local {
   gap: 8px;
   font-size: 12px;

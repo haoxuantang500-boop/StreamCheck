@@ -204,6 +204,15 @@ def _scan_data(runs: list[Result], *, simulation: bool = False) -> Obj:
     }
 
 
+def demo_data(results: list[Result], *, builtin: bool = False) -> Obj:
+    """Include precomputed split trials for the library's fault simulation."""
+    data = dataset(results, builtin=builtin)
+    for row, result in zip(data["entries"], results, strict=True):
+        if result.case.parser == "single" and row.get("demo") == "simulation":
+            row["scan"] = _scan_data(list(scan(result.case, trace=True)), simulation=True)
+    return data
+
+
 def html_report(results: list[Result], *, sweep: bool = False, demo: bool = False) -> str:
     """Static reports run without a server, remote fonts, CDNs or network calls."""
     if sweep:
@@ -212,12 +221,15 @@ def html_report(results: list[Result], *, sweep: bool = False, demo: bool = Fals
         data = dataset([batch[0] for batch in batches])
         for row, batch in zip(data["entries"], batches, strict=True):
             row["scan"] = _scan_data(batch)
+    elif demo:
+        data = demo_data(results)
     else:
         data = dataset(results)
-        if demo:
-            for row, result in zip(data["entries"], results, strict=True):
-                if result.case.parser == "single" and row.get("demo") == "simulation":
-                    row["scan"] = _scan_data(list(scan(result.case, trace=True)), simulation=True)
+    return render_archive(data)
+
+
+def render_archive(data: Obj) -> str:
+    """Render a self-contained report with inert JSON and embedded assets."""
     payload = json.dumps(data, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     payload = payload.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     template = (STATIC / "index.html").read_text(encoding="utf-8")

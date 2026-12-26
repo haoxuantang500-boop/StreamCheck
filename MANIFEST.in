@@ -1,7 +1,8 @@
 include README.md
 include *.command
 include .github/workflows/tests.yml
-recursive-include docs *.md *.png *.case.json *.py
+recursive-include docs *.md *.png *.gif *.case.json *.py
+recursive-include demo *.py *.png
 recursive-include integrations *.py *.txt *.md
 prune integrations/.sources
 recursive-include tests *.py

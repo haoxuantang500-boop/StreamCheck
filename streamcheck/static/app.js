@@ -3,6 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const archive = $("archive");
   const paths = {
+    link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
     menu: "M3 6h18M3 12h18M3 18h18",
     x: "M6 6l12 12M18 6 6 18",
     book: "M12 6q-4-3-10-1v14q5-2 10 1 5-3 10-1V5q-6-2-10 1v14",
@@ -377,9 +378,10 @@
     on("peers", () => peersDialog([entry, ...peers]));
     $("spec").innerHTML =
       (c().recording ? ico("lock") : "") + esc(specLabel(report.strategy)) + " · " + report.bytes + " B";
-    $("spec").title = c().recording
-      ? "This recording has fixed boundaries. Use Replay settings to switch to the reference parser."
-      : report.strategy;
+    $("spec").title =
+      c().recording && !archive
+        ? "This recording has fixed boundaries. Use Replay settings to switch to the reference parser."
+        : report.strategy;
     $("origin").textContent =
       (c().recording ? "Recording" : c().parser !== "native" ? "Simulation" : "Reference parser") +
       "  ·  " +
@@ -392,6 +394,7 @@
   function choose(entry, options = {}) {
     if (!entry) return;
     stop();
+    $("toast").hidden = true;
     data.selected = entry;
     data.argumentTrace = null;
     data.focusRange = null;
@@ -415,6 +418,7 @@
     updateTitle();
     drawChart();
     showFrame();
+    if (data.onPick && !options.restoring) data.onPick(entry);
   }
   function offsets(n) {
     const start = n > 1 ? r().ends[n - 2] : 0,
@@ -1787,11 +1791,17 @@
         "<h3>Read the timeline</h3><p>Pick a case. Bar height shows relative chunk size. Teal marks tool output and red marks a finding. Long inputs group neighboring chunks. Click, drag or use the arrow keys to inspect one chunk.</p>" +
         "<h3>Track a missing call</h3><p>StreamCheck pairs calls by choice and tool index. Expand a row to compare names, IDs and arguments. A missing call may only become certain at the end of the stream. The marker shows when the loss became observable.</p>" +
         "<h3>Trace an argument</h3><p>Use <b>Trace value</b> on a field difference to highlight its raw bytes. Amber bars mark the contributing chunks. Step between fragments to inspect an interleaved call. A missing field points to its parent’s closing delimiter. For malformed JSON the marker shows the decoder position or the last character received.</p>" +
-        "<h3>Find sensitive boundaries</h3><p>Open <b>Test chunking</b> and select <b>Scan all byte splits</b> for inputs of 2–1,024 bytes. The scan compares every two-chunk partition with a one-chunk control. Select any interval or move the slider to replay a split. Saved scans open directly from the <b>Split scan</b> button.</p>" +
+        (data.onPick
+          ? "<h3>Compare chunk boundaries</h3><p>Use <b>Split scan</b> to explore a saved scan. In the case library, try <b>Dropped second call</b> at byte 65 and then at 66. For the xLAM recording, select <b>Chunk experiment</b> to compare 57 fixed widths.</p>"
+          : archive
+            ? "<h3>Compare chunk boundaries</h3><p>If the report includes saved trials, open <b>Split scan</b> or <b>Chunk experiment</b> to compare the recorded outcomes.</p>"
+            : "<h3>Find sensitive boundaries</h3><p>Open <b>Test chunking</b> and select <b>Scan all byte splits</b> for inputs of 2–1,024 bytes. The scan compares every two-chunk partition with a one-chunk control. Select any interval or move the slider to replay a split.</p>") +
         "<h3>Know the source</h3><p>Recordings capture specific parser or SDK versions in isolation. Protocol fixtures exercise event formats. Simulations deliberately drop or merge calls to show how boundaries affect output.</p>" +
-        (archive
-          ? "<h3>Using an offline report</h3><p>Replay events and export cases here. To edit inputs or change chunk boundaries, run <code>python3 -m streamcheck ui --open</code> from the project folder.</p>"
-          : "<h3>Check your own data</h3><p>Import raw model text or a complete response stream. Include an independent non-streaming response to detect calls that never reached the client.</p>") +
+        (data.onPick
+          ? "<h3>Share a replay</h3><p>Use <b>Copy link</b> to reopen the selected case, chunk and view. This demo runs on bundled examples. To check your own data, open the GitHub project and run <code>python3 -m streamcheck ui --open</code> locally.</p>"
+          : archive
+            ? "<h3>Using an offline report</h3><p>Replay events and export cases here. To edit inputs or change chunk boundaries, run <code>python3 -m streamcheck ui --open</code> from the project folder.</p>"
+            : "<h3>Check your own data</h3><p>Import raw model text or a complete response stream. Include an independent non-streaming response to detect calls that never reached the client.</p>") +
         "<h3>Keyboard shortcuts</h3><p><kbd>Space</kbd> Play or pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> Step &nbsp; <kbd>" +
         searchKey +
         "</kbd> Search &nbsp; <kbd>Esc</kbd> Close</p>" +
@@ -2046,6 +2056,86 @@
     });
     new ResizeObserver(() => drawChart()).observe($("chart"));
   }
+  // Public URLs only select bundled records. Never read case data from a link.
+  function startDemo() {
+    const library = data.entries.slice();
+    const routes = new Map(library.map((entry) => [entry.id, entry]));
+    for (const { entry } of data.experiment) routes.set(entry.route, { ...entry, trial: true });
+    for (const { id, scan } of library) {
+      for (const trial of scan?.trials || []) routes.set(trial.route, { ...trial, id, scan });
+    }
+
+    function restore() {
+      const [path, query] = location.hash.slice(1).split("?");
+      const entry = routes.get(path) || library[0];
+      const args = new URLSearchParams(routes.has(path) ? query : "");
+      if ($("dialog").open) $("dialog").close();
+      data.entries = library.map((item) => (item.id === entry.id ? entry : item));
+      if (entry.trial) data.entries.unshift(entry);
+      data.filter = "all";
+      $("search").value = "";
+      data.collapsed.delete(category(entry));
+      const tab = ["events", "source"].includes(args.get("tab")) ? args.get("tab") : "compare";
+      choose(entry, { restoring: true, tab });
+      const chunk = Number(args.get("chunk"));
+      if (Number.isInteger(chunk) && chunk >= 1 && chunk <= r().chunks) jump(chunk);
+      if (tab === "source" && args.has("trace")) {
+        const [index, part] = args.get("trace").split(".").map(Number);
+        const finding = r().findings[index];
+        if (Number.isInteger(part) && finding?.argument_source?.ranges?.[part]) tracePart(finding, part);
+      } else if (tab === "source" && args.has("origin")) {
+        const finding = r().findings[Number(args.get("origin"))];
+        if (finding?.source_start != null && finding.source_end > finding.source_start) {
+          data.focusRange = [finding.source_start, finding.source_end];
+          renderDetail();
+        }
+      }
+      $("cases").querySelector(".active")?.scrollIntoView({ block: "nearest" });
+      if (path && !routes.has(path)) toast("Unknown replay. Showing the first example.");
+    }
+
+    function replayLink() {
+      const args = new URLSearchParams();
+      if (data.current !== r().chunks) args.set("chunk", data.current);
+      if (data.tab !== "compare") args.set("tab", data.tab);
+      if (data.argumentTrace) {
+        const { finding, index } = data.argumentTrace;
+        args.set("trace", r().findings.indexOf(finding) + "." + index);
+      } else if (data.focusRange) {
+        const [start, end] = data.focusRange;
+        const origin = r().findings.findIndex((f) => f.source_start === start && f.source_end === end);
+        if (origin >= 0) args.set("origin", origin);
+      }
+      const url = new URL(location.pathname, location.origin);
+      url.hash = (data.selected.route || data.selected.id) + (args.toString() ? "?" + args : "");
+      return url.href;
+    }
+
+    $("mode").textContent = "Interactive demo";
+    $("share").hidden = $("repository").hidden = false;
+    data.onPick = (entry) => {
+      const hash = "#" + (entry.route || entry.id);
+      if (location.hash !== hash) history.pushState(null, "", hash);
+    };
+    on("share", async () => {
+      stop();
+      const url = replayLink();
+      try {
+        await navigator.clipboard.writeText(url);
+        toast("Replay link copied");
+      } catch {
+        modal(
+          "Replay link",
+          '<input readonly class="field" id="replayUrl" aria-label="Replay URL">',
+          button("cancel", "Close"),
+        );
+        $("replayUrl").value = url;
+        $("replayUrl").select();
+      }
+    });
+    window.addEventListener("hashchange", restore);
+    restore();
+  }
   async function init() {
     const dataset = parsePayload(archive ? archive.textContent : await (await fetch("/api/corpus")).text());
     if (!dataset.entries.length) throw new Error("No replays available.");
@@ -2057,7 +2147,8 @@
       for (const id of ["import", "configure", "exportHtml"]) $(id).hidden = true;
     }
     bind();
-    choose(data.entries[0]);
+    if (archive && dataset.publicDemo && ["https:", "http:"].includes(location.protocol)) startDemo();
+    else choose(data.entries[0]);
   }
   init().catch((e) => {
     $("loading").hidden = false;
